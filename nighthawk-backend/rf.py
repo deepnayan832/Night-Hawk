@@ -42,7 +42,6 @@ def wall_loss_db(
     walls: list[dict[str, Any]],
     frequency_mhz: int,
 ) -> float:
-    scale = min(FREQUENCY_SCALE.values(), key=lambda value: abs(value - 1.0))
     scale = FREQUENCY_SCALE.get(int(frequency_mhz), 1.0)
     loss = 0.0
     for wall in walls:

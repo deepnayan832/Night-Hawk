@@ -171,10 +171,23 @@ The app stores a measurement-source label so estimated and manually entered valu
 
 - Default data directory: `%USERPROFILE%\.nighthawk\`.
 - Database: `nighthawk.sqlite3`.
-- Override storage with `NIGHTHAWK_DATA_DIR` before starting the app.
-- FastAPI binds to `127.0.0.1` only.
+- Override storage with `NIGHTHAWK_DATA_DIR` (see [`.env.example`](.env.example)) before starting the app.
+- FastAPI binds to `127.0.0.1` only, enforces `TrustedHostMiddleware` + local `Origin` CSRF checks on mutating requests, sets strict `Content-Security-Policy` and `X-Frame-Options` headers, and neutralizes spreadsheet formula injection in CSV exports.
 - SSIDs/BSSIDs can identify your home network. Review CSV files before sharing them.
 - Wi-Fi discovery uses Windows WLAN commands; it does not crack passwords, inject packets or deauthenticate clients.
+
+## System architecture
+
+```mermaid
+flowchart LR
+    UI["Browser UI (HTML/CSS/JS + Bundled Three.js)"] <-->|"127.0.0.1:8765 (REST + Static)"| API["FastAPI Server (main.py)"]
+    API --> WIFI["wifi.py (Windows netsh WLAN)"]
+    API --> NET["network_intel.py (ipconfig / ARP / Channel Overlap)"]
+    API --> RF["rf.py (FSPL, Wall Loss, IDW, 3D Slab)"]
+    API --> CSI["csi.py (Optional ESP32 Serial)"]
+    API --> VOL["volumetric.py & scanplan.py"]
+    API <--> DB[("SQLite WAL (db.py)")]
+```
 
 ## API endpoints
 
@@ -182,12 +195,23 @@ The app stores a measurement-source label so estimated and manually entered valu
 |---|---|---|
 | GET | `/api/health` | API and database status |
 | GET | `/api/hardware/status` | Platform and hardware capability status |
-| GET | `/api/wifi/scan` | Windows WLAN scan |
+| GET | `/api/wifi/scan` | Windows WLAN scan (with optional auto-persistence) |
+| GET | `/api/wifi/history` | List archived Wi-Fi scans from SQLite |
+| GET / DELETE | `/api/wifi/history/{scan_id}` | Retrieve or delete a specific historical scan |
+| GET | `/api/wifi/history/compare` | Compare two scans (new APs, dropped APs, Δ dBm) |
+| GET | `/api/wifi/history/export.csv` | Export scan history to sanitized CSV |
+| GET | `/api/wifi/history/export.json` | Export scan history to JSON |
+| GET | `/api/network/interfaces` | Wireless network interfaces and hardware link rates |
+| GET | `/api/network/info` | Local IP, subnet, gateway latency, DNS, and reachability |
+| GET | `/api/network/devices` | Local subnet ARP table discovery with vendor OUI lookup |
+| GET | `/api/network/channels` | 2.4 GHz & 5 GHz channel congestion and overlap scoring |
 | GET / PUT | `/api/project` | Read/save multi-floor project |
 | GET | `/api/project/export.json` | Download project JSON |
 | POST | `/api/project/import` | Validate/import project JSON |
 | GET / POST | `/api/surveys` | List/create survey sessions |
-| GET / POST | `/api/surveys/{id}/points` | Read/save measurement points |
+| DELETE | `/api/surveys/{session_id}` | Delete a survey session and its points |
+| GET / POST | `/api/surveys/{session_id}/points` | Read/save measurement points |
+| GET | `/api/surveys/{session_id}/export.csv` | Export survey samples to sanitized CSV |
 | GET | `/api/coverage/measured` | Per-floor measured IDW coverage |
 | GET | `/api/coverage/predicted` | Per-floor simplified 3D RF estimate |
 | GET | `/api/router/optimize` | Per-floor router-position ranking |
@@ -197,7 +221,6 @@ The app stores a measurement-source label so estimated and manually entered valu
 | POST | `/api/volumetric/import` | Import measured CSV point cloud |
 | GET | `/api/volumetric/points` | Read saved point cloud |
 | GET | `/api/volumetric/scan-plan.csv` | Export bounded serpentine waypoints |
-| GET | `/api/surveys/{id}/export.csv` | Export survey samples |
 | GET | `/docs` | Interactive FastAPI documentation |
 
 ## Tests and CI
@@ -221,6 +244,8 @@ A green CI run validates code paths in the CI environment. It does not substitut
 - [Hardware requirements](HARDWARE_REQUIREMENTS.md)
 - [Upstream research audit](REPOSITORY_AUDIT.md)
 - [License notes](LICENSE_AUDIT.md)
+- [Contributing guidelines](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
 
 ## License
 

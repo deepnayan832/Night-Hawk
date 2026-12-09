@@ -8,10 +8,9 @@ Performs:
 """
 from __future__ import annotations
 
+import ipaddress
 import locale
-import platform
 import re
-import shutil
 import socket
 import subprocess
 from datetime import datetime, timezone
@@ -36,65 +35,85 @@ def _run_cmd(cmd: list[str], timeout: int = 8) -> str:
         return ""
 
 
+def parse_ipconfig(ipconfig_text: str) -> dict[str, Any]:
+    """Parse Windows ipconfig /all text, preferring an active Wi-Fi/Wireless adapter."""
+    adapters: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+
+    for line in ipconfig_text.splitlines():
+        adapter_match = re.match(r"^(\S.*?adapter.*?):", line, re.I)
+        if adapter_match:
+            if current:
+                adapters.append(current)
+            name = adapter_match.group(1).strip()
+            current = {
+                "name": name,
+                "is_wifi": ("wi-fi" in name.lower() or "wireless" in name.lower()),
+                "local_ip": "",
+                "subnet_mask": "",
+                "gateway_ip": "",
+                "dns_suffix": "",
+                "dns_servers": [],
+            }
+            continue
+
+        if current is None:
+            continue
+
+        ip_match = re.search(r"IPv4 Address[.\s]*:\s*([0-9.]+)", line, re.I)
+        if ip_match and not current["local_ip"]:
+            current["local_ip"] = ip_match.group(1).strip()
+
+        subnet_match = re.search(r"Subnet Mask[.\s]*:\s*([0-9.]+)", line, re.I)
+        if subnet_match and not current["subnet_mask"]:
+            current["subnet_mask"] = subnet_match.group(1).strip()
+
+        gw_match = re.search(r"Default Gateway[.\s]*:\s*([0-9.]+)", line, re.I)
+        if gw_match and not current["gateway_ip"]:
+            candidate = gw_match.group(1).strip()
+            if candidate != "0.0.0.0":
+                current["gateway_ip"] = candidate
+
+        dns_match = re.search(r"DNS Servers[.\s]*:\s*([0-9.]+)", line, re.I)
+        if dns_match:
+            current["dns_servers"].append(dns_match.group(1).strip())
+
+        suffix_match = re.search(r"Connection-specific DNS Suffix[.\s]*:\s*(.*)", line, re.I)
+        if suffix_match and not current["dns_suffix"]:
+            current["dns_suffix"] = suffix_match.group(1).strip()
+
+    if current:
+        adapters.append(current)
+
+    chosen = (
+        next((a for a in adapters if a["is_wifi"] and a["local_ip"]), None)
+        or next((a for a in adapters if a["local_ip"]), None)
+        or {"local_ip": "", "subnet_mask": "", "gateway_ip": "", "dns_suffix": "", "dns_servers": []}
+    )
+    return {
+        "local_ip": chosen["local_ip"],
+        "subnet_mask": chosen["subnet_mask"],
+        "gateway_ip": chosen["gateway_ip"],
+        "dns_suffix": chosen["dns_suffix"],
+        "dns_servers": chosen["dns_servers"],
+    }
+
+
 def get_network_info() -> dict[str, Any]:
     """Retrieve host IP configuration, default gateway, and connection latency."""
     ipconfig_text = _run_cmd(["ipconfig", "/all"], timeout=6)
-    
-    local_ip = ""
-    subnet_mask = ""
-    gateway_ip = ""
-    dns_suffix = ""
-    dns_servers: list[str] = []
-    
-    # Extract from ipconfig text
-    # We look for the active Wi-Fi or primary adapter block
-    current_adapter = ""
-    in_target_adapter = False
-    
-    lines = ipconfig_text.splitlines()
-    for line in lines:
-        adapter_match = re.match(r"^(\S.*?adapter.*?):", line, re.I)
-        if adapter_match:
-            current_adapter = adapter_match.group(1).strip()
-            # Prefer Wi-Fi or Wireless LAN adapter
-            if "wi-fi" in current_adapter.lower() or "wireless" in current_adapter.lower():
-                in_target_adapter = True
-            elif not local_ip:
-                in_target_adapter = True
-            else:
-                in_target_adapter = False
-            continue
-            
-        if not in_target_adapter and local_ip:
-            continue
-            
-        ip_match = re.search(r"IPv4 Address[.\s]*:\s*([0-9.]+)", line, re.I)
-        if ip_match and not local_ip:
-            local_ip = ip_match.group(1).strip()
-            
-        subnet_match = re.search(r"Subnet Mask[.\s]*:\s*([0-9.]+)", line, re.I)
-        if subnet_match and not subnet_mask:
-            subnet_mask = subnet_match.group(1).strip()
-            
-        gw_match = re.search(r"Default Gateway[.\s]*:\s*([0-9.]+)", line, re.I)
-        if gw_match and not gateway_ip:
-            candidate = gw_match.group(1).strip()
-            if candidate != "0.0.0.0":
-                gateway_ip = candidate
-                
-        dns_match = re.search(r"DNS Servers[.\s]*:\s*([0-9.]+)", line, re.I)
-        if dns_match:
-            dns_servers.append(dns_match.group(1).strip())
-            
-        suffix_match = re.search(r"Connection-specific DNS Suffix[.\s]*:\s*(.*)", line, re.I)
-        if suffix_match and not dns_suffix:
-            dns_suffix = suffix_match.group(1).strip()
+    parsed = parse_ipconfig(ipconfig_text)
+    local_ip = parsed["local_ip"]
+    subnet_mask = parsed["subnet_mask"]
+    gateway_ip = parsed["gateway_ip"]
+    dns_suffix = parsed["dns_suffix"]
+    dns_servers = parsed["dns_servers"]
 
     # Ping latency to gateway
     ping_latency_ms: float | None = None
     packet_loss_pct = 0.0
     gateway_reachable = False
-    
+
     if gateway_ip:
         ping_output = _run_cmd(["ping", "-n", "2", "-w", "1000", gateway_ip], timeout=4)
         loss_match = re.search(r"\((\d+)%\s*loss\)", ping_output, re.I)
@@ -105,13 +124,12 @@ def get_network_info() -> dict[str, Any]:
             ping_latency_ms = float(avg_match.group(1))
             gateway_reachable = packet_loss_pct < 100.0
 
-    # Quick internet reachability check (DNS resolution)
+    # Non-mutating DNS resolution check (never modifies global socket default timeout)
     internet_reachable = False
     try:
-        socket.setdefaulttimeout(1.5)
-        socket.gethostbyname("dns.google")
+        socket.getaddrinfo("dns.google", None)
         internet_reachable = True
-    except (socket.error, OSError):
+    except OSError:
         internet_reachable = False
 
     return {
@@ -160,38 +178,40 @@ def _lookup_vendor(mac: str) -> str:
     return "Network Device"
 
 
-def discover_local_devices(gateway_ip: str | None = None) -> list[dict[str, Any]]:
-    """Safe passive/active device discovery via the Windows ARP table."""
-    arp_text = _run_cmd(["arp", "-a"], timeout=5)
+def parse_arp_table(arp_text: str, gateway_ip: str | None = None) -> list[dict[str, Any]]:
+    """Parse Windows arp -a output while filtering multicast and broadcast addresses."""
     devices: list[dict[str, Any]] = []
-    
     current_interface_ip = ""
+
     for line in arp_text.splitlines():
         iface_match = re.search(r"Interface:\s*([0-9.]+)", line, re.I)
         if iface_match:
             current_interface_ip = iface_match.group(1).strip()
             continue
-            
+
         entry_match = re.search(
             r"^\s*([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})\s+([0-9a-fA-F-]{17})\s+(\S+)",
-            line
+            line,
         )
         if not entry_match:
             continue
-            
+
         ip = entry_match.group(1).strip()
         mac = entry_match.group(2).strip().lower().replace("-", ":")
         entry_type = entry_match.group(3).strip().lower()
-        
-        # Filter out multicast (224.0.0.0 to 239.255.255.255) and subnet broadcast (.255)
-        first_octet = int(ip.split(".")[0])
-        last_octet = int(ip.split(".")[3])
-        if 224 <= first_octet <= 239 or last_octet in (0, 255):
+
+        try:
+            ip_obj = ipaddress.IPv4Address(ip)
+        except ipaddress.AddressValueError:
             continue
-            
+
+        last_octet = ip_obj.packed[-1]
+        if ip_obj.is_multicast or ip_obj.is_unspecified or ip_obj.is_loopback or last_octet in (0, 255):
+            continue
+
         is_gw = bool(gateway_ip and ip == gateway_ip)
         vendor = "Default Gateway" if is_gw else _lookup_vendor(mac)
-        
+
         devices.append({
             "ip": ip,
             "mac": mac,
@@ -201,9 +221,15 @@ def discover_local_devices(gateway_ip: str | None = None) -> list[dict[str, Any]
             "is_local_host": ip == current_interface_ip,
             "status": "online",
         })
-        
-    devices.sort(key=lambda d: (not d["is_gateway"], [int(p) for p in d["ip"].split(".")]))
+
+    devices.sort(key=lambda d: (not d["is_gateway"], ipaddress.IPv4Address(d["ip"])))
     return devices
+
+
+def discover_local_devices(gateway_ip: str | None = None) -> list[dict[str, Any]]:
+    """Safe passive/active device discovery via the Windows ARP table."""
+    arp_text = _run_cmd(["arp", "-a"], timeout=5)
+    return parse_arp_table(arp_text, gateway_ip=gateway_ip)
 
 
 def analyze_channel_congestion(networks: list[dict[str, Any]]) -> dict[str, Any]:

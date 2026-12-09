@@ -199,6 +199,14 @@ def list_sessions() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def delete_session(session_id: int) -> bool:
+    """Delete a survey session and its points via foreign-key cascade."""
+    init_db()
+    with db_session() as conn:
+        cur = conn.execute("DELETE FROM survey_sessions WHERE id = ?", (session_id,))
+        return cur.rowcount > 0
+
+
 def add_point(session_id: int, point: dict[str, Any]) -> dict[str, Any]:
     with db_session() as conn:
         exists = conn.execute("SELECT id FROM survey_sessions WHERE id = ?", (session_id,)).fetchone()

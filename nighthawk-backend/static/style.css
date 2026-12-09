@@ -67,6 +67,23 @@ button:active {
   transform: scale(0.97) !important;
 }
 
-.diff-badge.minus{background:#441b22;color:var(--red);border:1px solid #7a2e3c}
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .diff-badge.neutral{background:#1f334a;color:#a8c2de;border:1px solid #324e6e}
+
+@media (max-width: 760px) {
+  .diff-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view, .radar-sweep, .channel-bar, button, .toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 

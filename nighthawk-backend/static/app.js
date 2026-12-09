@@ -17,7 +17,7 @@ function ensureFloorModel(project){
     project.floors=[{id:"floor_1",name:"Ground floor",elevation_m:0,width_m:project.width_m,height_m:project.height_m,wall_height_m:project.wall_height_m,floor_loss_db:18,walls:project.walls||[]}];
   }
   project.router_floor_id=project.router_floor_id||project.floors[0].id;
-  if(!project.floors.some(f=>f.id===state.activeFloorId))state.activeFloorId=project.active_floor_id||project.floors[0].id;
+  if(!project.floors.some(f=>f.id===state.activeFloorId))state.activeFloorId=project.router_floor_id||project.floors[0].id;
   const floor=activeFloor();project.width_m=floor.width_m;project.height_m=floor.height_m;project.wall_height_m=floor.wall_height_m;project.walls=floor.walls||[];
 }
 function syncFloorFromForm(){
@@ -107,12 +107,23 @@ async function newSurvey(){
   catch(e){toast(e.message,true)}
 }
 $("newSurvey").addEventListener("click",newSurvey);
+$("deleteSurvey")?.addEventListener("click",async()=>{
+  if(!state.activeSession)return;
+  if(!confirm("Delete the selected survey session and all of its measurements?"))return;
+  try{
+    await api("/api/surveys/"+state.activeSession,{method:"DELETE"});
+    state.sessions=state.sessions.filter(s=>s.id!==state.activeSession);
+    state.activeSession=state.sessions[0]?.id||null;
+    fillSessions();await loadPoints(state.activeSession);toast("Survey session deleted");
+  }catch(e){toast(e.message,true)}
+});
 $("sessionSelect").addEventListener("change",async e=>{state.activeSession=e.target.value?Number(e.target.value):null;await loadPoints(state.activeSession)});
 async function loadPoints(id){
   state.points=id?await api("/api/surveys/"+id+"/points"):[];
   $("sessionPointCount").innerHTML=state.points.length+' <small>points</small>';
   $("recentPoints").innerHTML=state.points.length?state.points.slice().reverse().slice(0,12).map(p=>'<div class="point-item"><span>('+p.x.toFixed(1)+', '+p.y.toFixed(1)+') m</span><b>'+p.rssi_dbm+' dBm</b></div>').join(""):'<div class="empty">No measurements in this session yet.</div>';
   $("exportCsv").disabled=!id||!state.points.length;$("capturePoint").disabled=!id||!state.selectedPoint;
+  if($("deleteSurvey"))$("deleteSurvey").disabled=!id;
   fillSessions();refreshStats();drawPlan($("surveyCanvas"),true);
 }
 $("networkSelect").addEventListener("change",()=>{
@@ -154,7 +165,10 @@ $("surveyFloor").addEventListener("change",e=>activateFloor(e.target.value,true)
 $("addFloor").addEventListener("click",()=>{
   syncFloorFromForm();
   const name=prompt("New floor name","First floor");if(name===null)return;
-  const current=activeFloor(),id="floor_"+(state.project.floors.length+1);
+  const current=activeFloor();
+  let floorNum=state.project.floors.length+1;
+  while(state.project.floors.some(f=>f.id==="floor_"+floorNum))floorNum++;
+  const id="floor_"+floorNum;
   const elevation=Math.max(...state.project.floors.map(f=>Number(f.elevation_m)))+3.2;
   state.project.floors.push({id,name:name.trim()||"New floor",elevation_m:elevation,width_m:current.width_m,height_m:current.height_m,wall_height_m:current.wall_height_m,floor_loss_db:18,walls:[]});
   activateFloor(id,false);toast("Floor added. Draw its internal walls and save the project.");
@@ -274,8 +288,12 @@ function drawHeat(){
   const rows=d.values,n=rows.length,cellW=dw/n+1,cellH=dh/n+1;
   for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++){const v=rows[iy][ix];if(v==null)continue;ctx.globalAlpha=.82;ctx.fillStyle=dbmColor(v);ctx.fillRect(left+ix*dw/n,top+dh-(iy+1)*dh/n,cellW,cellH)}
   ctx.globalAlpha=1;ctx.strokeStyle="#8ba3b8";ctx.lineWidth=1.5;ctx.strokeRect(left,top,dw,dh);
-  const p=state.project;const rx=left+p.router.x/p.width_m*dw,ry=top+dh-p.router.y/p.height_m*dh;ctx.fillStyle="#07131b";ctx.strokeStyle="#e9ffff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(rx,ry,7,0,Math.PI*2);ctx.fill();ctx.stroke();
-  if(state.coverageKind==="measured")state.coveragePoints.forEach(pt=>{const x=left+pt.x/p.width_m*dw,y=top+dh-pt.y/p.height_m*dh;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill()});
+  const p=state.project;
+  if(p?.router&&p.router_floor_id===state.activeFloorId){
+    const rx=left+p.router.x/d.width_m*dw,ry=top+dh-p.router.y/d.height_m*dh;
+    ctx.fillStyle="#07131b";ctx.strokeStyle="#e9ffff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(rx,ry,7,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  if(state.coverageKind==="measured")state.coveragePoints.forEach(pt=>{const x=left+pt.x/d.width_m*dw,y=top+dh-pt.y/d.height_m*dh;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill()});
 }
 
 function drawCoverage3D(){
@@ -467,18 +485,19 @@ async function loadHistoryData() {
   const scans = await api("/api/wifi/history");
   state.history = scans || [];
   state.selectedHistoryIds.clear();
+  if ($("selectAllHistory")) $("selectAllHistory").checked = false;
   updateCompareButton();
   $("historyPill").textContent = state.history.length + " ARCHIVED SCANS";
   $("historyRows").innerHTML = state.history.length ? state.history.map(s => `
     <tr>
-      <td><input type="checkbox" class="history-check" data-id="${s.id}"></td>
+      <td><input type="checkbox" class="history-check" data-id="${s.id}" aria-label="Select scan #${s.id}"></td>
       <td><strong>#${s.id}</strong></td>
       <td>${new Date(s.scanned_at).toLocaleString()}</td>
       <td><strong>${esc(s.connected_ssid || "Not connected")}</strong> <small class="muted">${esc(s.connected_bssid)}</small></td>
       <td>${s.network_count} access points</td>
       <td>
-        <button class="btn tiny secondary" onclick="viewScanDetails(${s.id})">Inspect</button>
-        <button class="btn tiny secondary" style="color:var(--red)" onclick="deleteScanRecord(${s.id})">Delete</button>
+        <button type="button" class="btn tiny secondary" data-view-scan="${s.id}">Inspect</button>
+        <button type="button" class="btn tiny secondary" style="color:var(--red)" data-delete-scan="${s.id}">Delete</button>
       </td>
     </tr>
   `).join("") : '<tr><td colspan="6" class="empty">No past Wi-Fi scans recorded yet. Perform a scan in the Wi-Fi Scanner tab to populate history.</td></tr>';
@@ -488,10 +507,39 @@ async function loadHistoryData() {
       const id = Number(e.target.dataset.id);
       if (e.target.checked) state.selectedHistoryIds.add(id);
       else state.selectedHistoryIds.delete(id);
+      if ($("selectAllHistory")) $("selectAllHistory").checked = state.selectedHistoryIds.size === Math.min(2, state.history.length) && state.history.length > 0;
       updateCompareButton();
     });
   });
 }
+
+$("selectAllHistory")?.addEventListener("change", (e) => {
+  state.selectedHistoryIds.clear();
+  const checkboxes = Array.from(document.querySelectorAll(".history-check"));
+  if (e.target.checked) {
+    checkboxes.slice(0, 2).forEach(cb => {
+      cb.checked = true;
+      state.selectedHistoryIds.add(Number(cb.dataset.id));
+    });
+    checkboxes.slice(2).forEach(cb => { cb.checked = false; });
+    if (checkboxes.length > 2) toast("Selected the 2 most recent scans for comparison");
+  } else {
+    checkboxes.forEach(cb => { cb.checked = false; });
+  }
+  updateCompareButton();
+});
+
+$("historyRows")?.addEventListener("click", (e) => {
+  const viewBtn = e.target.closest("[data-view-scan]");
+  if (viewBtn) {
+    viewScanDetails(Number(viewBtn.dataset.viewScan));
+    return;
+  }
+  const delBtn = e.target.closest("[data-delete-scan]");
+  if (delBtn) {
+    deleteScanRecord(Number(delBtn.dataset.deleteScan));
+  }
+});
 
 function updateCompareButton() {
   const btn = $("compareScansBtn");
@@ -501,7 +549,7 @@ function updateCompareButton() {
   btn.textContent = count === 2 ? "⇄ Compare Selected (2)" : "⇄ Select 2 Scans to Compare";
 }
 
-window.viewScanDetails = async function(id) {
+async function viewScanDetails(id) {
   try {
     const scan = await api("/api/wifi/history/" + id);
     state.scan = scan;
@@ -527,7 +575,7 @@ window.viewScanDetails = async function(id) {
   }
 };
 
-window.deleteScanRecord = async function(id) {
+async function deleteScanRecord(id) {
   if (!confirm("Delete archived scan #" + id + "?")) return;
   try {
     await api("/api/wifi/history/" + id, { method: "DELETE" });

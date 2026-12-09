@@ -1,6 +1,14 @@
+import socket
 import unittest
+from unittest.mock import patch
 from wifi import parse_interfaces
-from network_intel import analyze_channel_congestion, discover_local_devices, _lookup_vendor
+from network_intel import (
+    analyze_channel_congestion,
+    _lookup_vendor,
+    get_network_info,
+    parse_arp_table,
+    parse_ipconfig,
+)
 
 SAMPLE_NETSH_INTERFACES = """
 There is 1 interface on the system: 
@@ -77,6 +85,38 @@ class TestNetworkIntel(unittest.TestCase):
         # Channel 11 has 0 co-channel and 0 adjacent interference in sample
         self.assertEqual(res["band_2g"]["recommended_channel"], 11)
         self.assertEqual(res["band_5g"]["total_5g_networks"], 1)
+
+    def test_parse_arp_table_filters_multicast_and_broadcast(self):
+        devices = parse_arp_table(SAMPLE_ARP_TEXT, gateway_ip="192.168.1.1")
+        ips = [d["ip"] for d in devices]
+        self.assertEqual(ips, ["192.168.1.1", "192.168.1.33"])
+        self.assertTrue(devices[0]["is_gateway"])
+        self.assertEqual(devices[0]["vendor"], "Default Gateway")
+        self.assertIn("Espressif", devices[1]["vendor"])
+
+    def test_parse_ipconfig_prefers_wifi_adapter(self):
+        sample_ipconfig = """
+Ethernet adapter Ethernet:
+   IPv4 Address. . . . . . . . . . . : 10.0.0.5
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+
+Wireless LAN adapter Wi-Fi:
+   Connection-specific DNS Suffix  . : home.arpa
+   IPv4 Address. . . . . . . . . . . : 192.168.1.41
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1
+   DNS Servers . . . . . . . . . . . : 1.1.1.1
+"""
+        parsed = parse_ipconfig(sample_ipconfig)
+        self.assertEqual(parsed["local_ip"], "192.168.1.41")
+        self.assertEqual(parsed["gateway_ip"], "192.168.1.1")
+        self.assertEqual(parsed["dns_servers"], ["1.1.1.1"])
+
+    @patch("network_intel._run_cmd", return_value="")
+    def test_get_network_info_does_not_mutate_global_socket_timeout(self, _mocked):
+        before = socket.getdefaulttimeout()
+        get_network_info()
+        self.assertEqual(socket.getdefaulttimeout(), before)
 
 
 if __name__ == "__main__":

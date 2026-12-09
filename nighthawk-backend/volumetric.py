@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -40,4 +41,5 @@ def parse_volumetric_csv(content: str) -> list[dict[str, float]]:
 
 
 def safe_source_name(filename: str) -> str:
-    return Path(filename).name[:160] or "uploaded.csv"
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", "_", Path(filename).name).strip()
+    return cleaned[:160] or "uploaded.csv"

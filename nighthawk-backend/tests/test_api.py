@@ -130,6 +130,46 @@ class NightHawkAPITests(unittest.TestCase):
         del_res = self.client.delete(f"/api/wifi/history/{r1['id']}")
         self.assertEqual(del_res.status_code, 200)
 
+    def test_security_headers_and_cross_origin_csrf_guard(self):
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertEqual(home.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(home.headers.get("x-frame-options"), "DENY")
+        self.assertIn("script-src 'self'", home.headers.get("content-security-policy", ""))
+
+        blocked = self.client.post(
+            "/api/surveys",
+            json={"name": "Malicious"},
+            headers={"Origin": "https://evil.example"},
+        )
+        self.assertEqual(blocked.status_code, 403)
+
+    def test_csv_formula_injection_is_neutralized_and_survey_deletes(self):
+        session = self.client.post("/api/surveys", json={"name": "CSV Audit"}).json()
+        self.client.post(
+            f"/api/surveys/{session['id']}/points",
+            json={"x": 1, "y": 1, "floor_id": "floor_1", "ssid": "=CMD|' /C calc'!A0", "rssi_dbm": -62},
+        )
+        exported = self.client.get(f"/api/surveys/{session['id']}/export.csv")
+        self.assertEqual(exported.status_code, 200)
+        self.assertIn("'=CMD|' /C calc'!A0", exported.text)
+
+        scan = {
+            "platform": "Windows 11",
+            "scanned_at": "2026-12-09T10:00:00Z",
+            "connected": {"ssid": "Home", "bssid": "00:11:22:33:44:55", "signal_percent": 75, "rssi_dbm_estimate": -62.5},
+            "networks": [{"ssid": "+SUM(1,1)", "bssid": "00:11:22:33:44:55", "signal_percent": 75, "rssi_dbm_estimate": -62.5, "channel": 6, "band": "2.4 GHz", "radio_type": "802.11ax", "authentication": "WPA2"}],
+        }
+        db.save_wifi_scan(scan)
+        hist_csv = self.client.get("/api/wifi/history/export.csv")
+        self.assertEqual(hist_csv.status_code, 200)
+        self.assertIn("'+SUM(1,1)", hist_csv.text)
+
+        deleted = self.client.delete(f"/api/surveys/{session['id']}")
+        self.assertEqual(deleted.status_code, 200)
+        missing = self.client.get(f"/api/surveys/{session['id']}/points")
+        self.assertEqual(missing.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

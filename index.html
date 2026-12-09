@@ -553,7 +553,12 @@ footer {
   .hero { grid-template-columns: 1fr; padding: 40px 0; }
   .col-8, .col-4, .col-6 { grid-column: span 12; }
   .step-container { grid-template-columns: minmax(0, 1fr); }
-  .nav-links { display: none; }
+  .nav-glass { flex-wrap: wrap; gap: 12px; border-radius: 22px; }
+  .nav-links { width: 100%; justify-content: flex-start; overflow-x: auto; gap: 16px; order: 3; padding-top: 6px; border-top: 1px solid var(--line); }
+}
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -608,8 +613,8 @@ footer {
         <a class="btn btn-glass" href="#quickstart">Setup Guide ↓</a>
       </div>
       <div class="quick-cmd">
-        <span>pwsh -File .\start.ps1</span>
-        <button class="copy-btn" onclick="navigator.clipboard.writeText('pwsh -File .\\start.ps1'); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 2000)">Copy</button>
+        <span id="quick-start-cmd">pwsh -File .\start.ps1</span>
+        <button type="button" class="copy-btn" id="copy-start-cmd" aria-label="Copy start command">Copy</button>
       </div>
     </div>
 
@@ -1057,6 +1062,17 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   });
   canvas.addEventListener('lostpointercapture', () => { pointerId = undefined; });
 })();
+
+document.getElementById('copy-start-cmd')?.addEventListener('click', async function() {
+  const cmd = document.getElementById('quick-start-cmd')?.textContent?.trim() || 'pwsh -File .\\start.ps1';
+  try {
+    await navigator.clipboard.writeText(cmd);
+    this.textContent = 'Copied!';
+  } catch {
+    this.textContent = 'Copy manually';
+  }
+  setTimeout(() => { this.textContent = 'Copy'; }, 2000);
+});
 
 // --- 3D Mouse Parallax Tilt for Bento Cards ---
 document.querySelectorAll('.bento-card:not(.rf-preview)').forEach(card => {
