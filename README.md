@@ -2,7 +2,7 @@
 
 # 🌙 NIGHTHAWK
 
-### Local Wi-Fi Intelligence · RF Surveying · 3D Mapping
+## Local Wi-Fi Intelligence · RF Surveying · 3D Mapping
 
 **Measure your wireless environment. Draw your floors. Inspect measured and modelled coverage.**
 
@@ -104,7 +104,7 @@ The setup script:
 .\start.ps1
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Stop it with:
+Open the [local NightHawk app](http://127.0.0.1:8765). Stop it with:
 
 ```powershell
 .\stop.ps1
