@@ -26,13 +26,13 @@
     </nav>
     <div class="side-bottom">
       <div class="local-indicator"><i></i><span>LOCAL SESSION</span></div>
-      <div class="side-version">NIGHTHAWK 1.1 · WINDOWS</div>
+      <div class="side-version">NIGHTHAWK 1.2 · WINDOWS</div>
     </div>
   </aside>
   <main class="main">
     <header class="topbar">
       <div><div class="eyebrow">WIRELESS ENVIRONMENT ANALYSIS</div><h1 id="pageTitle">Overview</h1></div>
-      <div class="top-actions"><span class="api-status" id="apiStatus"><i></i> Connecting</span><button class="icon-btn" id="refreshAll" title="Refresh data">↻</button></div>
+      <div class="top-actions"><span class="api-status" id="apiStatus"><i></i> Connecting</span><button type="button" class="icon-btn" id="refreshAll" title="Refresh data" aria-label="Refresh workspace data">↻</button></div>
     </header>
 
     <section class="view active" id="view-overview">
@@ -247,7 +247,7 @@
               <h3 id="diffTitle">Scan Comparison Delta</h3>
               <p id="diffSubtitle">Comparing baseline with target scan.</p>
             </div>
-            <button class="icon-btn" id="closeDiffBtn">✕</button>
+            <button type="button" class="icon-btn" id="closeDiffBtn" aria-label="Close comparison drawer">✕</button>
           </div>
           <div class="diff-summary-grid">
             <div><span>PERSISTENT NETWORKS</span><strong id="diffCommon">0</strong></div>
@@ -288,7 +288,7 @@
           <table>
             <thead>
               <tr>
-                <th width="40"><input type="checkbox" id="selectAllHistory"></th>
+                <th width="40"><input type="checkbox" id="selectAllHistory" aria-label="Select latest two scans to compare"></th>
                 <th>SCAN ID</th>
                 <th>TIMESTAMP</th>
                 <th>CONNECTED ACCESS POINT</th>
@@ -305,7 +305,7 @@
     </section>
 
     <section class="view" id="view-survey">
-      <div class="view-intro"><div><div class="eyebrow">REAL-WORLD WALK SURVEY</div><h2>Collect signal measurements</h2><p>Walk to a position, click the floor plan, and save the current Wi-Fi reading.</p></div><button class="btn primary" id="newSurvey">＋ New survey</button></div>
+      <div class="view-intro"><div><div class="eyebrow">REAL-WORLD WALK SURVEY</div><h2>Collect signal measurements</h2><p>Walk to a position, click the floor plan, and save the current Wi-Fi reading.</p></div><div class="plan-actions"><button type="button" class="btn secondary" id="deleteSurvey" disabled>Delete survey</button><button type="button" class="btn primary" id="newSurvey">＋ New survey</button></div></div>
       <div class="toolbar"><label>Survey session<select id="sessionSelect"><option value="">No survey session</option></select></label><label>Floor<select id="surveyFloor"></select></label><label>Network<select id="networkSelect"><option value="">Scan networks first</option></select></label><label>RSSI dBm<input type="number" id="manualRssi" min="-120" max="-10" step="1" placeholder="e.g. -61"></label><button class="btn secondary" id="capturePoint" disabled>＋ Save point</button></div>
       <div class="work-grid"><div class="panel map-panel"><div class="panel-head"><div><h3>Choose your physical position</h3><p>Click inside the plan to set the measurement location.</p></div><span class="coord-pill" id="selectedCoord">No position selected</span></div><div class="canvas-wrap"><canvas id="surveyCanvas"></canvas></div><div class="canvas-foot"><span>Click a location on the plan</span><span>Coordinates in metres</span></div></div>
       <div class="panel side-panel"><div class="panel-head"><div><h3>Session measurements</h3><p>Saved to your local database.</p></div></div><div class="big-number" id="sessionPointCount">0 <small>points</small></div><div class="point-list" id="recentPoints"><div class="empty">No measurements in this session yet.</div></div><button class="btn secondary full" id="exportCsv" disabled>↓ Export session CSV</button></div></div>
@@ -368,7 +368,7 @@
     <footer><span> NIGHTHAWK <i>LOCAL-FIRST WI-FI INTELLIGENCE</i></span><span id="dataLocation">Data stays on this PC · SQLite</span></footer>
   </main>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/static/three-scene.js" defer></script>
 <script src="/static/app.js" defer></script>
 </body></html>

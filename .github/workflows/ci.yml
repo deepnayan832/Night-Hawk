@@ -20,7 +20,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
       - name: Compile Python sources
         run: python -m compileall -q nighthawk-backend
       - name: Run unit tests

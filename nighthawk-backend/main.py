@@ -1,15 +1,19 @@
 """NightHawk local API and static application server."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import csv
 import io
 import json
+import logging
 import platform
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -21,15 +25,69 @@ from csi import collector as csi_collector
 from volumetric import parse_volumetric_csv, safe_source_name
 from scanplan import build_scan_plan
 
+logger = logging.getLogger("nighthawk")
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "testserver"}
+APP_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "font-src 'self' data:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'"
+)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db.init_db()
+    yield
+
 
 app = FastAPI(
     title="NightHawk Local API",
-    version="1.1.0",
+    version="1.2.0",
     description="Local-first Wi-Fi survey, floor-plan and RF analysis service.",
+    lifespan=lifespan,
 )
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS))
+
+
+@app.middleware("http")
+async def security_guard_and_headers(request: Request, call_next):
+    if request.method in {"POST", "PUT", "DELETE", "PATCH"}:
+        origin = request.headers.get("origin")
+        if origin:
+            parsed = urlparse(origin)
+            if parsed.hostname not in LOCAL_HOSTS:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin write requests are blocked by NightHawk."},
+                )
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path not in {"/docs", "/redoc", "/openapi.json"}:
+        response.headers.setdefault("Content-Security-Policy", APP_CSP)
+    return response
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+def _csv_safe_cell(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection on string CSV fields."""
+    if not isinstance(value, str):
+        return value
+    if value.startswith(("=", "+", "-", "@", "\t", "\r")) or value.lstrip().startswith(("=", "+", "-", "@")):
+        return f"'{value}"
+    return value
 
 
 class RouterModel(BaseModel):
@@ -62,7 +120,7 @@ class ProjectModel(BaseModel):
     width_m: float = Field(default=10, gt=1, le=100)
     height_m: float = Field(default=8, gt=1, le=100)
     wall_height_m: float = Field(default=2.7, gt=1, le=10)
-    frequency_mhz: int = Field(default=5000)
+    frequency_mhz: int = Field(default=5000, ge=2400, le=6000)
     tx_power_dbm: float = Field(default=18, ge=0, le=30)
     router: RouterModel
     router_floor_id: str = Field(default="floor_1", max_length=40)
@@ -91,11 +149,6 @@ class CSIStartModel(BaseModel):
     port: str = Field(min_length=1, max_length=128)
     baud: int = Field(default=921600)
     csi_column: int = Field(default=25, ge=1, le=80)
-
-
-@app.on_event("startup")
-def startup() -> None:
-    db.init_db()
 
 
 @app.get("/", include_in_schema=False)
@@ -161,12 +214,18 @@ def network_devices() -> list[dict[str, Any]]:
 
 @app.get("/api/network/channels")
 def network_channels() -> dict[str, Any]:
+    scan_warning: str | None = None
     try:
         scan_res = scan_wifi()
         networks = scan_res.get("networks", [])
-    except Exception:
+    except (RuntimeError, OSError) as exc:
+        logger.warning("Wi-Fi scan unavailable for channel analysis: %s", exc)
+        scan_warning = str(exc)
         networks = []
-    return analyze_channel_congestion(networks)
+    result = analyze_channel_congestion(networks)
+    if scan_warning:
+        result["scan_warning"] = scan_warning
+    return result
 
 
 @app.get("/api/wifi/history")
@@ -202,14 +261,14 @@ def wifi_history_export_csv() -> Response:
             writer.writerow([
                 s["id"],
                 full_scan.get("scanned_at", ""),
-                net.get("ssid", ""),
-                net.get("bssid", ""),
+                _csv_safe_cell(net.get("ssid", "")),
+                _csv_safe_cell(net.get("bssid", "")),
                 net.get("signal_percent", ""),
                 net.get("rssi_dbm_estimate", ""),
                 net.get("channel", ""),
-                net.get("band", ""),
-                net.get("radio_type", ""),
-                net.get("authentication", ""),
+                _csv_safe_cell(net.get("band", "")),
+                _csv_safe_cell(net.get("radio_type", "")),
+                _csv_safe_cell(net.get("authentication", "")),
                 1 if net.get("is_connected") else 0,
             ])
     return Response(
@@ -296,6 +355,13 @@ def surveys_list() -> list[dict[str, Any]]:
 @app.post("/api/surveys", status_code=201)
 def surveys_create(session: SessionModel) -> dict[str, Any]:
     return db.create_session(session.name, session.notes)
+
+
+@app.delete("/api/surveys/{session_id}")
+def surveys_delete(session_id: int) -> dict[str, Any]:
+    if not db.delete_session(session_id):
+        raise HTTPException(status_code=404, detail="Survey session not found.")
+    return {"ok": True, "deleted_session_id": session_id}
 
 
 @app.get("/api/surveys/{session_id}/points")
@@ -397,7 +463,17 @@ def survey_export_csv(session_id: int) -> Response:
               "rssi_dbm", "signal_percent", "measurement_source", "created_at"]
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(points)
+    safe_points = [
+        {
+            **point,
+            "floor_id": _csv_safe_cell(point.get("floor_id", "")),
+            "ssid": _csv_safe_cell(point.get("ssid", "")),
+            "bssid": _csv_safe_cell(point.get("bssid", "")),
+            "measurement_source": _csv_safe_cell(point.get("measurement_source", "")),
+        }
+        for point in points
+    ]
+    writer.writerows(safe_points)
     return Response(
         content=buffer.getvalue(), media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="nighthawk-survey-{session_id}.csv"'},

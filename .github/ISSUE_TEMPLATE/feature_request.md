@@ -1,23 +1,12 @@
 ---
 name: Feature request
-about: Suggest an idea for NightHawk
-title: "[FEATURE] "
-labels: ["enhancement"]
-assignees: ""
+about: Suggest an enhancement aligned with NightHawk's local-first architecture
+title: "[Feature] "
+labels: enhancement
 ---
 
-## Problem
+## Problem / Use Case
+Describe the workflow or RF diagnostic problem this solves.
 
-Is your feature request related to a problem? Please describe.
-
-## Proposed solution
-
-A clear and concise description of what you want to happen.
-
-## Alternatives considered
-
-A clear and concise description of any alternative solutions or features you've considered.
-
-## Additional context
-
-Add any other context or screenshots about the feature request here.
+## Proposed Solution
+Describe the expected behavior and any hardware/API constraints.

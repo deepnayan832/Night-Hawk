@@ -28,4 +28,9 @@ Thumbs.db
 
 # Project Nighthawk specific
 nighthawk.db
-nighthawk.pid
+*.sqlite3
+*.pid
+.nighthawk-server.pid
+nighthawk-ui/node_modules/
+nighthawk-ui/package-lock.json
+nighthawk-backend/static/three-scene.js
