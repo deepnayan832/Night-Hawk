@@ -2,17 +2,17 @@
 
 **Local Wi-Fi Intelligence · RF Surveying · 3D Indoor Mapping**
 
-Measure your wireless environment. Draw your floors. Inspect measured and modelled coverage.
+Survey Wi-Fi coverage on Windows, map signal measurements to a floor plan, and compare your readings with an RF model.
 
 <p align="center">
   <a href="https://deepnayan832.github.io/Night-Hawk/" target="_blank">
     <img src="https://img.shields.io/badge/Project_Site-GitHub_Pages-00f0ff?style=for-the-badge&logo=googlechrome&logoColor=black" alt="Project Site" />
   </a>
   <a href="https://github.com/deepnayan832/Night-Hawk/actions/workflows/ci.yml" target="_blank">
-    <img src="https://img.shields.io/badge/CI-Passing-22c55e?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI Status" />
+    <img src="https://github.com/deepnayan832/Night-Hawk/actions/workflows/ci.yml/badge.svg?branch=main" alt="NightHawk checks on main" />
   </a>
   <a href="https://github.com/deepnayan832/Night-Hawk/actions/workflows/codeql.yml" target="_blank">
-    <img src="https://img.shields.io/badge/CodeQL-Enabled-181717?style=for-the-badge&logo=github" alt="CodeQL" />
+    <img src="https://github.com/deepnayan832/Night-Hawk/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL checks on main" />
   </a>
   <a href="LICENSE" target="_blank">
     <img src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge" alt="License" />
@@ -33,6 +33,15 @@ Measure your wireless environment. Draw your floors. Inspect measured and modell
 NightHawk is a local-first Windows application for WLAN discovery, floor-plan based RF surveying, multi-floor coverage estimates, and 3D visualization. The desktop app runs locally on your Windows PC. GitHub Pages hosts the project information site only — it cannot run the Python service or access your local Wi-Fi adapter.
 
 > **Measurement integrity:** live adapter signal quality, manually entered measurements, interpolated heatmaps, theoretical RF estimates, and archived/imported datasets are different data sources. NightHawk labels their origin. It does not provide Wi-Fi X-ray vision or infer wall structure from ordinary router signals.
+
+```mermaid
+flowchart LR
+    WLAN["Windows WLAN adapter"] --> API["Local FastAPI service"]
+    CSV["UTF-8 measurement CSV"] --> API
+    API <--> DB[("Local SQLite database")]
+    UI["Browser dashboard"] <--> API
+    UI --> View["Three.js coverage and point clouds"]
+```
 
 ## Current application features
 
@@ -96,11 +105,12 @@ Set-Location Night-Hawk
 ### 2. Install and build
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass
 .\setup.ps1
 ```
 
 The setup script creates a local Python virtual environment, installs Python dependencies (FastAPI, Uvicorn, pyserial), installs the local Three.js/esbuild frontend dependencies, builds the bundled Three.js renderer, compiles Python source, and runs the unit tests.
+
+Review the setup script before running it and follow the PowerShell script policy configured for your computer.
 
 ### 3. Start the local app
 
@@ -142,6 +152,8 @@ x,y,z,rssi_dbm
 ```
 
 Coordinates are in metres and signal values in dBm. Imported points are stored locally in SQLite and rendered as a 3D point cloud. The scan waypoint planner exports a serpentine CSV for an external/manual scanning workflow; it does not move a rig.
+
+Imports support UTF-8 (including a byte-order mark), up to 10 MiB and 100,000 points. A successful import replaces the previously saved point cloud. A rejected file leaves that point cloud available.
 
 ## RF model and limitations
 

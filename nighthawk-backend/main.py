@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -23,6 +24,7 @@ from scanplan import build_scan_plan
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+MAX_VOLUMETRIC_CSV_BYTES = 10 * 1024 * 1024
 
 app = FastAPI(
     title="NightHawk Local API",
@@ -497,14 +499,22 @@ def csi_frames(limit: int = Query(default=30, ge=1, le=120)) -> list[dict[str, A
 
 @app.post("/api/volumetric/import")
 async def volumetric_import(request: Request, filename: str = Query(default="uploaded.csv", max_length=160)) -> dict[str, Any]:
-    raw = await request.body()
-    if len(raw) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV is larger than the 10 MB limit.")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_VOLUMETRIC_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV is larger than the 10 MiB limit.")
+        raw.extend(chunk)
+    return await run_in_threadpool(save_volumetric_csv, raw, filename)
+
+
+def save_volumetric_csv(raw: bytearray, filename: str) -> dict[str, Any]:
     try:
         content = raw.decode("utf-8-sig")
         points = parse_volumetric_csv(content)
     except UnicodeDecodeError as exc:
         raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded.") from exc
+    except csv.Error as exc:
+        raise HTTPException(status_code=400, detail="CSV structure is invalid.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     saved = db.replace_volumetric_points(safe_source_name(filename), points)
