@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -68,6 +69,25 @@ class NightHawkAPITests(unittest.TestCase):
         self.assertEqual(response.json()["point_count"], 2)
         fetched = self.client.get("/api/volumetric/points")
         self.assertEqual(fetched.json()["point_count"], 2)
+
+    def test_invalid_volumetric_import_preserves_saved_points(self):
+        url = "/api/volumetric/import?filename=sample.csv"
+        accepted = self.client.post(url, content=b"x,y,z,rssi_dbm\n0,0,1,-42\n")
+        self.assertEqual(accepted.status_code, 200)
+        saved = self.client.get("/api/volumetric/points").json()
+
+        for body, expected_status in (
+            (b"x,y,z,rssi_dbm\n0,0,1,-42,extra\n", 400),
+            (b'x,y,z,rssi_dbm\n0,0,1,"-42\n', 400),
+            (b"x,y,z,rssi_dbm\n0,0,1,\xff\n", 400),
+            (b"x,y,z,rssi_dbm\n" + b" " * 64, 413),
+        ):
+            with self.subTest(expected_status=expected_status, body=body):
+                with patch("main.MAX_VOLUMETRIC_CSV_BYTES", 64):
+                    chunks = (body[:16], body[16:])
+                    rejected = self.client.post(url, content=iter(chunks))
+                self.assertEqual(rejected.status_code, expected_status)
+                self.assertEqual(self.client.get("/api/volumetric/points").json(), saved)
 
     def test_network_intelligence_endpoints(self):
         # Network Info

@@ -336,9 +336,10 @@ async function loadVolumetric(){
 }
 $("importVolumetric").addEventListener("click",async()=>{
   const file=$("volumetricFile").files?.[0];if(!file){toast("Choose a CSV file first",true);return}
+  if(file.size>10*1024*1024){toast("CSV is larger than the 10 MiB limit.",true);return}
   const button=$("importVolumetric");button.disabled=true;button.textContent="Importing…";
   try{
-    const response=await fetch("/api/volumetric/import?filename="+encodeURIComponent(file.name),{method:"POST",headers:{"Content-Type":"text/csv"},body:await file.text()});
+    const response=await fetch("/api/volumetric/import?filename="+encodeURIComponent(file.name),{method:"POST",headers:{"Content-Type":"text/csv"},body:file});
     const data=await response.json();if(!response.ok)throw new Error(data.detail||"CSV import failed");
     await loadVolumetric();toast("Imported "+data.point_count+" volumetric measurements");
   }catch(e){toast(e.message,true)}

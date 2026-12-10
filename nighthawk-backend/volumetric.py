@@ -9,13 +9,15 @@ from typing import Any
 
 
 def parse_volumetric_csv(content: str) -> list[dict[str, float]]:
-    reader = csv.DictReader(io.StringIO(content))
+    reader = csv.DictReader(io.StringIO(content), strict=True)
     headers = {str(name).strip().lower(): name for name in (reader.fieldnames or [])}
     if not {"x", "y", "z"}.issubset(headers) or not ({"rssi_dbm", "rssi"} & set(headers)):
         raise ValueError("CSV needs x,y,z and rssi_dbm (or rssi) columns.")
     rssi_column = headers.get("rssi_dbm") or headers["rssi"]
     points: list[dict[str, float]] = []
     for line_no, row in enumerate(reader, start=2):
+        if None in row:
+            raise ValueError(f"Unexpected extra columns on CSV line {line_no}.")
         if not row or not any((value or "").strip() for value in row.values()):
             continue
         try:
