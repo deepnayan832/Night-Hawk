@@ -1,6 +1,6 @@
 import unittest
 
-from volumetric import parse_volumetric_csv, safe_source_name
+from volumetric import MAX_CSV_BYTES, parse_volumetric_csv, safe_source_name, sanitize_csv_cell
 
 
 class VolumetricCSVTests(unittest.TestCase):
@@ -27,6 +27,22 @@ class VolumetricCSVTests(unittest.TestCase):
 
     def test_sanitizes_filename(self):
         self.assertEqual(safe_source_name("../../capture.csv"), "capture.csv")
+
+    def test_rejects_oversized_csv_payload(self):
+        oversized = "x,y,z,rssi_dbm\n" + ("0,0,0,-50\n" * ((MAX_CSV_BYTES // 10) + 10))
+        with self.assertRaisesRegex(ValueError, "10 MB"):
+            parse_volumetric_csv(oversized)
+
+    def test_escapes_spreadsheet_formula_prefixes(self):
+        self.assertEqual(sanitize_csv_cell("=SUM(A1:A2)"), "'=SUM(A1:A2)")
+        self.assertEqual(sanitize_csv_cell("+1234"), "'+1234")
+        self.assertEqual(sanitize_csv_cell("-50"), "'-50")
+        self.assertEqual(sanitize_csv_cell("@office"), "'@office")
+
+    def test_preserves_safe_csv_cells(self):
+        self.assertEqual(sanitize_csv_cell("Office_WiFi_5G"), "Office_WiFi_5G")
+        self.assertEqual(sanitize_csv_cell(""), "")
+        self.assertEqual(sanitize_csv_cell(-62.5), -62.5)
 
 
 if __name__ == "__main__":
