@@ -846,7 +846,9 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const center = size / 2;
   const radius = center - 12;
   let angle = 0;
-  let frame;
+  let frame = null;
+  let previousRadarFrame = null;
+  let radarInView = typeof IntersectionObserver === 'undefined';
 
   const blips = [
     { dist: 0.35, ang: 0.8, name: 'Demo_AP', rssi: '-36 dBm', speed: '390M', color: '#00f0ff' },
@@ -925,15 +927,37 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
       ctx.fillText(`${b.name} (${b.rssi})`, bx + 8, by + 3);
     });
 
-    angle += 0.022;
-    if (angle > Math.PI * 2) angle = 0;
-    if (!reducedMotion.matches) frame = requestAnimationFrame(drawRadar);
   }
-  reducedMotion.addEventListener('change', () => {
-    cancelAnimationFrame(frame);
+
+  function syncRadarMotion() {
+    if (!radarInView || document.hidden || reducedMotion.matches) {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      previousRadarFrame = null;
+    } else if (frame === null) {
+      frame = requestAnimationFrame(animateRadar);
+    }
+  }
+
+  function animateRadar(timestamp) {
+    const elapsed = previousRadarFrame === null ? 0 : Math.min(timestamp - previousRadarFrame, 50);
+    previousRadarFrame = timestamp;
+    angle = (angle + elapsed * 0.00132) % (Math.PI * 2);
     drawRadar();
-  });
+    frame = requestAnimationFrame(animateRadar);
+  }
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    const observer = new IntersectionObserver(([entry]) => {
+      radarInView = entry.isIntersecting;
+      syncRadarMotion();
+    });
+    observer.observe(canvas);
+  }
+  reducedMotion.addEventListener('change', syncRadarMotion);
+  document.addEventListener('visibilitychange', syncRadarMotion);
   drawRadar();
+  syncRadarMotion();
 })();
 
 // --- Interactive 3D signal surface preview ---

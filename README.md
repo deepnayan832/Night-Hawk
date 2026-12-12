@@ -36,6 +36,8 @@ NightHawk is a local-first Windows application for WLAN discovery, floor-plan ba
 
 ## Current application features
 
+The local 3D views redraw when you interact with the scene, update the model, or resize the workspace. Offscreen views and hidden tabs stay idle. The 2D floor plan and heatmap remain available on systems without WebGL.
+
 | Module | Capability |
 |---|---|
 | **Windows Wi-Fi scanner** | Lists visible SSIDs/BSSIDs, signal quality, channel, authentication, and live interface details via `netsh wlan` |
