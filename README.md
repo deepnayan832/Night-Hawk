@@ -161,14 +161,20 @@ estimated_dBm = (signal_percent / 2) - 100
 
 The app stores a measurement-source label so estimated and manually entered values are not silently mixed.
 
-## Privacy and local data
+## Privacy, Security & Local Data
 
 - Default data directory: `%USERPROFILE%\.nighthawk\`
 - Database: `nighthawk.sqlite3`
 - Override storage with `NIGHTHAWK_DATA_DIR` before starting the app
 - FastAPI binds to `127.0.0.1` only
+- HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and strict CSP `script-src 'self'`) enforced on local UI routes
+- CSV exports neutralize formula-injection prefixes (`CWE-1236`) on untrusted string fields while keeping numeric RSSI values intact
+- Volumetric CSV uploads enforce a streaming **10 MB** body limit and **100,000-point** cap
+- Three.js WebGL scenes use on-demand damped rendering, `visibilitychange`/`IntersectionObserver` suspension, and Pause/Resume controls
 - SSIDs/BSSIDs can identify your home network. Review CSV files before sharing them.
 - Wi-Fi discovery uses Windows WLAN commands; it does not crack passwords, inject packets, or deauthenticate clients
+
+See [SECURITY.md](SECURITY.md) for the security architecture and reporting policy.
 
 ## API endpoints
 

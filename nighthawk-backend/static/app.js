@@ -614,3 +614,38 @@ document.querySelectorAll("[data-cam]").forEach(btn => {
   });
 });
 
+// 3D Pause / Resume Controller
+document.querySelectorAll("[data-pause-scene]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const paused = window.NightHawk3D?.toggleScenePause?.(btn.dataset.pauseScene);
+    btn.textContent = paused ? "Resume" : "Pause";
+    btn.setAttribute("aria-pressed", String(Boolean(paused)));
+  });
+});
+
+// Theme Switcher (Dark default, Light high-contrast parity)
+(function initTheme() {
+  const toggleBtn = $("themeToggle");
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const isLight = theme === "light";
+    if (toggleBtn) {
+      toggleBtn.textContent = isLight ? "Dark" : "Light";
+      toggleBtn.setAttribute("aria-pressed", String(isLight));
+      toggleBtn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = isLight ? "#f4f7fb" : "#080d18";
+  }
+  let saved = "dark";
+  try {
+    if (localStorage.getItem("nighthawk-theme") === "light") saved = "light";
+  } catch {}
+  applyTheme(saved);
+  toggleBtn?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem("nighthawk-theme", next); } catch {}
+    applyTheme(next);
+  });
+})();
+
