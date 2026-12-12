@@ -28,4 +28,6 @@ Thumbs.db
 
 # Project Nighthawk specific
 nighthawk.db
-nighthawk.pid
+nighthawk.pid
+node_modules/
+nighthawk-ui/node_modules/
