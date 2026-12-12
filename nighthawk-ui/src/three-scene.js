@@ -23,7 +23,7 @@ const valueColor = (value) => {
 
 function getInstance(elementId) {
   const host = document.getElementById(elementId);
-  if (!host) return null;
+  if (!host?.getClientRects().length) return null;
   let instance = instances.get(elementId);
   if (instance && instance.host !== host) {
     instance.dispose();
@@ -33,14 +33,13 @@ function getInstance(elementId) {
   if (instance) return instance;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
   } catch (error) {
     host.innerHTML = '<div class="webgl-fallback">WebGL is unavailable in this browser or graphics driver. Update the browser/GPU driver and enable hardware acceleration.</div>';
     console.warn("NightHawk WebGL renderer unavailable", error);
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(Math.max(host.clientWidth, 320), Math.max(host.clientHeight, 260), false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -52,8 +51,6 @@ function getInstance(elementId) {
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
   camera.position.set(13, 12, 15);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 3;
   controls.maxDistance = 90;
@@ -67,35 +64,59 @@ function getInstance(elementId) {
   scene.add(grid);
   const root = new THREE.Group();
   scene.add(root);
-  let resizeObserver = null;
-  if (typeof ResizeObserver !== "undefined") {
-    resizeObserver = new ResizeObserver(() => resize());
-    resizeObserver.observe(host);
+  let frame = null;
+  let inView = typeof IntersectionObserver === "undefined";
+  let renderWidth = 0;
+  let renderHeight = 0;
+
+  function requestRender() {
+    if (frame !== null || !inView || document.hidden) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      if (inView && !document.hidden && host.clientWidth && host.clientHeight) {
+        renderer.render(scene, camera);
+      }
+    });
   }
+
   function resize() {
-    const width = Math.max(host.clientWidth, 320);
-    const height = Math.max(host.clientHeight, 260);
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    const { clientWidth, clientHeight } = host;
+    if (!clientWidth || !clientHeight) return;
+    if (renderWidth !== clientWidth || renderHeight !== clientHeight) {
+      renderWidth = clientWidth;
+      renderHeight = clientHeight;
+      renderer.setSize(renderWidth, renderHeight, false);
+      camera.aspect = renderWidth / renderHeight;
+      camera.updateProjectionMatrix();
+    }
+    requestRender();
   }
-  function animate() {
-    controls.update();
-    renderer.render(scene, camera);
-  }
-  renderer.setAnimationLoop(animate);
+
+  const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+  resizeObserver?.observe(host);
+  const intersectionObserver = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    if (inView) resize();
+  });
+  intersectionObserver?.observe(host);
+  controls.addEventListener("change", requestRender);
+  document.addEventListener("visibilitychange", requestRender);
+  renderer.domElement.addEventListener("webglcontextrestored", requestRender);
+  resize();
+
   instance = {
     host, renderer, scene, camera, controls, root,
-    resize,
+    resize, requestRender,
     dispose() {
-      renderer.setAnimationLoop(null);
+      if (frame !== null) cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
+      document.removeEventListener("visibilitychange", requestRender);
+      renderer.domElement.removeEventListener("webglcontextrestored", requestRender);
+      controls.removeEventListener("change", requestRender);
       controls.dispose();
-      root.traverse(obj => {
-        obj.geometry?.dispose?.();
-        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-        else obj.material?.dispose?.();
-      });
+      clearRoot(scene);
+      key.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     }
@@ -282,6 +303,7 @@ export function setCameraMode(elementId, mode = "perspective") {
     camera.lookAt(target);
   }
   controls.update();
+  instance.requestRender();
   return true;
 }
 
