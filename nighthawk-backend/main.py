@@ -31,6 +31,29 @@ app = FastAPI(
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+MAX_CSV_UPLOAD_BYTES = 10 * 1024 * 1024
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_csv_cell(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection on string cells while keeping numbers intact."""
+    if not isinstance(value, str):
+        return value
+    stripped = value.lstrip()
+    if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:
+        return "'" + value
+    return value
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
+
 
 class RouterModel(BaseModel):
     x: float = Field(ge=0, le=1000)
@@ -201,15 +224,15 @@ def wifi_history_export_csv() -> Response:
         for net in full_scan.get("networks", []):
             writer.writerow([
                 s["id"],
-                full_scan.get("scanned_at", ""),
-                net.get("ssid", ""),
-                net.get("bssid", ""),
+                sanitize_csv_cell(full_scan.get("scanned_at", "")),
+                sanitize_csv_cell(net.get("ssid", "")),
+                sanitize_csv_cell(net.get("bssid", "")),
                 net.get("signal_percent", ""),
                 net.get("rssi_dbm_estimate", ""),
                 net.get("channel", ""),
-                net.get("band", ""),
-                net.get("radio_type", ""),
-                net.get("authentication", ""),
+                sanitize_csv_cell(net.get("band", "")),
+                sanitize_csv_cell(net.get("radio_type", "")),
+                sanitize_csv_cell(net.get("authentication", "")),
                 1 if net.get("is_connected") else 0,
             ])
     return Response(
@@ -397,7 +420,7 @@ def survey_export_csv(session_id: int) -> Response:
               "rssi_dbm", "signal_percent", "measurement_source", "created_at"]
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(points)
+    writer.writerows([{k: sanitize_csv_cell(v) for k, v in p.items()} for p in points])
     return Response(
         content=buffer.getvalue(), media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="nighthawk-survey-{session_id}.csv"'},
@@ -497,8 +520,11 @@ def csi_frames(limit: int = Query(default=30, ge=1, le=120)) -> list[dict[str, A
 
 @app.post("/api/volumetric/import")
 async def volumetric_import(request: Request, filename: str = Query(default="uploaded.csv", max_length=160)) -> dict[str, Any]:
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > MAX_CSV_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="CSV is larger than the 10 MB limit.")
     raw = await request.body()
-    if len(raw) > 10 * 1024 * 1024:
+    if len(raw) > MAX_CSV_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="CSV is larger than the 10 MB limit.")
     try:
         content = raw.decode("utf-8-sig")
