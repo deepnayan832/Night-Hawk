@@ -26,7 +26,7 @@ a:hover { color: var(--cyan); }
   padding: 1em;
 }
 .skip-link:focus { transform: none; }
-header, nav, .brand, footer, .actions, .label, .rf-controls:not([hidden]) {
+header, nav, .brand, footer, .actions, .label, .rf-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -84,7 +84,11 @@ main > section { padding-block: clamp(2rem, 6vw, 5rem); border-bottom: 1px solid
   vertical-align: middle;
 }
 #rf-surface-canvas:active { cursor: grabbing; }
-.plot:has(canvas[hidden]) { display: none; }
+/* Reserve the final layout before the showcase script reveals progressive controls. */
+#rf-surface-canvas[hidden] { display: block; visibility: hidden; }
+.rf-controls[hidden],
+#surface-help[hidden] { display: flex; visibility: hidden; }
+#surface-help[hidden] { display: block; }
 .legend {
   display: flex;
   justify-content: center;
