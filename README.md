@@ -49,7 +49,9 @@ NightHawk is a local-first Windows application for WLAN discovery, floor-plan ba
 | **Home survey** | Create sessions, click a position on the floor plan, save a reading, export CSV |
 | **Multi-floor plans** | Add floors with dimensions, elevations, wall geometry, and floor-loss assumptions |
 | **Floor-plan editor** | Draw/remove material-labelled walls, edit room dimensions, place the router on a selected floor |
-| **Three.js room view** | Bundled Three.js/WebGL geometry with 3D Orbit, Top-Down 2D Orthographic, and Room Walk camera modes |
+| **Three.js room view** | Bundled Three.js/WebGL geometry with 3D Orbit, Top-Down, and Room Walk camera modes plus Pause/Resume controls |
+| **Interactive 3D showcase** | Static GitHub Pages preview with Orbit/Top-down views, 2.4 GHz vs 5 GHz attenuation simulation, Dark/Light theme, and motion pause |
+| **Dark & Light themes** | High-contrast dark and light palettes (`data-theme`) with WCAG 2.2 AA accessible focus and form controls |
 | **Measured coverage** | Per-floor inverse-distance-weighting (IDW) interpolation using saved survey samples |
 | **Predicted coverage** | Per-floor free-space-path-loss model, target-floor wall intersections, simplified floor-slab attenuation |
 | **3D RF surface** | Three.js surface mesh with signal strength represented by elevation and colour |

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -30,6 +30,7 @@
     <a href="#quickstart">Setup</a>
   </nav>
   <a class="source" href="https://github.com/deepnayan832/Night-Hawk">GitHub <span aria-hidden="true">↗</span></a>
+  <button type="button" id="themeToggle" class="theme-toggle" aria-pressed="false" aria-label="Switch to light theme">Light</button>
 </header>
 <main class="wrap" id="main-content" tabindex="-1">
   <section class="hero">
@@ -56,6 +57,8 @@
         <button type="button" data-rf-view="top" aria-pressed="false">Top down</button>
         <button type="button" data-rf-turn="-1" aria-label="Rotate left">↶</button>
         <button type="button" data-rf-turn="1" aria-label="Rotate right">↷</button>
+        <button type="button" id="surface-motion-toggle" aria-pressed="false">Pause motion</button>
+        <button type="button" id="band-toggle" aria-pressed="false">5 GHz attenuation</button>
         <label><input id="source-east" type="checkbox" checked> Second source</label>
       </div>
       <p id="surface-summary" role="status">Two peaks show stronger signal near each simulated source. Coverage is weaker at the edges.</p>

@@ -162,3 +162,56 @@ pre, code { color: var(--cyan); white-space: pre-wrap; overflow-wrap: anywhere; 
   .label h2 { font-size: 1.16rem; }
   .actions { gap: .8rem; margin-top: 1.2rem; }
 }
+.theme-toggle {
+  min-height: 36px;
+  min-width: auto;
+  padding: .35rem .75rem;
+  font-size: .85rem;
+}
+.webgl-fallback {
+  padding: 1.4rem;
+  border: 1px dashed var(--line);
+  border-radius: .5rem;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: .92rem;
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  --night: #f4f8fc;
+  --panel: #ffffff;
+  --ink: #0f2136;
+  --muted: #3c526a;
+  --line: #cbd8e6;
+  --cyan: #0b6b83;
+  --gold: #8a5100;
+}
+html[data-theme="light"] .primary {
+  background: var(--cyan);
+  color: #ffffff;
+}
+html[data-theme="light"] .primary:hover {
+  background: #084e61;
+  color: #ffffff;
+}
+html[data-theme="light"] .plot {
+  background: radial-gradient(ellipse at center, #143652, #091829);
+}
+html[data-theme="light"] .legend {
+  color: #e2eff8;
+}
+html[data-theme="light"] button:hover,
+html[data-theme="light"] button[aria-pressed="true"] {
+  background: #e0f2fe;
+  color: #0b5a6f;
+  border-color: #0b6b83;
+}
+html[data-theme="light"] dd {
+  color: #0b5a6f;
+}
+html[data-theme="light"] pre,
+html[data-theme="light"] code {
+  color: #0b5a6f;
+}
+html[data-theme="light"] meter::-webkit-meter-optimum-value { background: #0b6b83; }
+html[data-theme="light"] meter::-moz-meter-bar { background: #0b6b83; }
