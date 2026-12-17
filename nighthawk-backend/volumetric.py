@@ -1,14 +1,28 @@
-"""CSV parsing for measured volumetric RSSI point clouds."""
+"""CSV parsing and safe CSV serialization for NightHawk."""
 from __future__ import annotations
 
 import csv
 import io
 import math
 from pathlib import Path
-from typing import Any
+
+MAX_CSV_BYTES = 10 * 1024 * 1024  # 10 MB upload ceiling
+MAX_VOLUMETRIC_POINTS = 100_000
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_csv_cell(value: object) -> object:
+    """Neutralize spreadsheet formula injection for untrusted strings (e.g., Wi-Fi SSIDs)."""
+    if not isinstance(value, str):
+        return value
+    if value and value[0] in _FORMULA_PREFIXES:
+        return "'" + value
+    return value
 
 
 def parse_volumetric_csv(content: str) -> list[dict[str, float]]:
+    if len(content.encode("utf-8")) > MAX_CSV_BYTES:
+        raise ValueError("CSV payload exceeds the 10 MB safety limit.")
     reader = csv.DictReader(io.StringIO(content))
     headers = {str(name).strip().lower(): name for name in (reader.fieldnames or [])}
     if not {"x", "y", "z"}.issubset(headers) or not ({"rssi_dbm", "rssi"} & set(headers)):
@@ -32,7 +46,7 @@ def parse_volumetric_csv(content: str) -> list[dict[str, float]]:
         if any(abs(point[key]) > 10000 for key in ("x", "y", "z")) or not -120 <= point["rssi_dbm"] <= -10:
             raise ValueError(f"Out-of-range value on CSV line {line_no}.")
         points.append(point)
-        if len(points) > 100000:
+        if len(points) > MAX_VOLUMETRIC_POINTS:
             raise ValueError("CSV contains more than 100,000 points.")
     if not points:
         raise ValueError("CSV contains no valid data rows.")
