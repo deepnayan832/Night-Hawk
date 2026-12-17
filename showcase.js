@@ -2,11 +2,38 @@
   'use strict';
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const themeBtn = document.getElementById('themeToggle');
+  function applyTheme(theme) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    const isLight = next === 'light';
+    if (themeBtn) {
+      themeBtn.textContent = isLight ? 'Dark' : 'Light';
+      themeBtn.setAttribute('aria-pressed', String(isLight));
+      themeBtn.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = isLight ? '#f4f8fc' : '#081520';
+  }
+  let initialTheme = 'dark';
+  try {
+    if (localStorage.getItem('nighthawk-showcase-theme') === 'light') initialTheme = 'light';
+  } catch {}
+  applyTheme(initialTheme);
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      try { localStorage.setItem('nighthawk-showcase-theme', next); } catch {}
+      applyTheme(next);
+    });
+  }
+
   const status = document.getElementById('copy-status');
   document.querySelectorAll('[data-copy]').forEach(button => {
     button.hidden = false;
     button.addEventListener('click', async () => {
       const code = document.getElementById(button.dataset.copy);
+      if (!code || !status) return;
       try {
         await navigator.clipboard.writeText(code.textContent);
         status.textContent = 'Copied ' + button.textContent.slice(5) + ' command to the clipboard.';
@@ -15,7 +42,8 @@
         if (selection) selection.selectAllChildren(code);
         status.textContent = 'Clipboard unavailable. Select and copy the command manually.';
       }
-      button.closest('li').append(status);
+      const listItem = button.closest('li');
+      if (listItem) listItem.append(status);
     });
   });
 
@@ -114,8 +142,10 @@
 
     function sync() {
       const staticView = reducedMotion.matches || !('IntersectionObserver' in window);
-      toggle.hidden = staticView;
-      toggle.textContent = motionPaused ? 'Resume radar' : 'Pause radar';
+      if (toggle) {
+        toggle.hidden = staticView;
+        toggle.textContent = motionPaused ? 'Resume radar' : 'Pause radar';
+      }
       if (staticView || !isVisible || document.hidden || motionPaused) {
         if (frame !== null) cancelAnimationFrame(frame);
         previousTime = undefined;
@@ -125,10 +155,12 @@
       }
     }
 
-    toggle.addEventListener('click', () => {
-      motionPaused = !motionPaused;
-      sync();
-    });
+    if (toggle) {
+      toggle.addEventListener('click', () => {
+        motionPaused = !motionPaused;
+        sync();
+      });
+    }
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(([entry]) => {
         isVisible = entry.isIntersecting;
@@ -147,13 +179,28 @@
     var canvas = document.getElementById('rf-surface-canvas');
     if (!canvas) return;
     var ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      var plot = canvas.parentElement;
+      if (plot) {
+        var fb = document.createElement('div');
+        fb.className = 'webgl-fallback';
+        fb.setAttribute('role', 'status');
+        fb.textContent = 'Interactive 3D canvas preview is unavailable in this browser context. Two simulated peaks demonstrate signal dropoff across distance.';
+        plot.prepend(fb);
+      }
+      return;
+    }
 
     canvas.hidden = false;
     document.getElementById('surface-help').hidden = false;
     const secondSource = document.getElementById('source-east');
+    const bandToggle = document.getElementById('band-toggle');
+    const motionBtn = document.getElementById('surface-motion-toggle');
     const summary = document.getElementById('surface-summary');
     const bothSources = summary.textContent;
+    var fiveGhzMode = false;
+    var surfacePaused = false;
+    var surfaceVisible = true;
     var controls = document.querySelector('.rf-controls');
     var viewButtons = controls ? Array.from(controls.querySelectorAll('[data-rf-view]')) : [];
     var segments = matchMedia('(pointer: coarse)').matches ? 18 : 28;
@@ -161,20 +208,26 @@
       return Array.from({ length: segments + 1 }, function (_, column) {
         var x = (column * 2) / segments - 1;
         var y = (row * 2) / segments - 1;
-        var westPeak = Math.exp(-5.5 * ((x + 0.43) * (x + 0.43) + (y - 0.29) * (y - 0.29)));
-        var eastPeak = Math.exp(-9 * ((x - 0.47) * (x - 0.47) + (y + 0.35) * (y + 0.35)));
-        return { x: x, y: y, west: 0.92 * westPeak, east: 0.72 * eastPeak };
+        var d2West = (x + 0.43) * (x + 0.43) + (y - 0.29) * (y - 0.29);
+        var d2East = (x - 0.47) * (x - 0.47) + (y + 0.35) * (y + 0.35);
+        return { x: x, y: y, d2West: d2West, d2East: d2East };
       });
     });
 
     function updateSources() {
+      const kWest = fiveGhzMode ? 8.2 : 5.5;
+      const kEast = fiveGhzMode ? 12.5 : 9.0;
+      const bandScale = fiveGhzMode ? 0.86 : 1.0;
       for (const row of points) {
         for (const point of row) {
-          point.strength = point.west + (secondSource.checked ? point.east : 0);
+          const west = 0.92 * bandScale * Math.exp(-kWest * point.d2West);
+          const east = 0.72 * bandScale * Math.exp(-kEast * point.d2East);
+          point.strength = west + (secondSource.checked ? east : 0);
         }
       }
-      summary.textContent = secondSource.checked ? bothSources :
-        'One peak remains. The signal drops away from the first simulated source.';
+      const bandLabel = fiveGhzMode ? ' (5 GHz steeper attenuation)' : ' (2.4 GHz broader reach)';
+      summary.textContent = (secondSource.checked ? bothSources :
+        'One peak remains. The signal drops away from the first simulated source.') + bandLabel;
       queueDraw();
     }
 
@@ -185,6 +238,13 @@
     var frame;
 
     secondSource.addEventListener('change', updateSources);
+    if (bandToggle) {
+      bandToggle.addEventListener('click', function () {
+        fiveGhzMode = !fiveGhzMode;
+        bandToggle.setAttribute('aria-pressed', String(fiveGhzMode));
+        updateSources();
+      });
+    }
     updateSources();
 
     function drawSurface() {
@@ -312,6 +372,7 @@
       pointerId = event.pointerId;
       lastX = event.clientX;
       canvas.setPointerCapture(pointerId);
+      syncAmbient();
     });
     canvas.addEventListener('pointermove', function (event) {
       if (event.pointerId !== pointerId) return;
@@ -319,7 +380,51 @@
       lastX = event.clientX;
       queueDraw();
     });
-    canvas.addEventListener('lostpointercapture', function () { pointerId = undefined; });
+    var ambientId = null;
+    var ambientLast = null;
+    function syncAmbient() {
+      const active = !surfacePaused && surfaceVisible && !document.hidden && !reducedMotion.matches && !pointerId;
+      if (motionBtn) {
+        motionBtn.textContent = surfacePaused ? 'Resume motion' : 'Pause motion';
+        motionBtn.setAttribute('aria-pressed', String(surfacePaused));
+        motionBtn.hidden = reducedMotion.matches;
+      }
+      if (!active && ambientId !== null) {
+        cancelAnimationFrame(ambientId);
+        ambientId = null;
+        ambientLast = null;
+      } else if (active && ambientId === null) {
+        ambientId = requestAnimationFrame(ambientStep);
+      }
+    }
+    function ambientStep(ts) {
+      ambientId = null;
+      if (surfacePaused || !surfaceVisible || document.hidden || reducedMotion.matches || pointerId) return;
+      if (ambientLast !== null) {
+        const dt = Math.min(0.05, Math.max(0, (ts - ambientLast) / 1000));
+        yaw += dt * 0.14;
+        drawSurface();
+      }
+      ambientLast = ts;
+      ambientId = requestAnimationFrame(ambientStep);
+    }
+    if (motionBtn) {
+      motionBtn.addEventListener('click', function () {
+        surfacePaused = !surfacePaused;
+        syncAmbient();
+      });
+    }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        surfaceVisible = Boolean(entries[0] && entries[0].isIntersecting);
+        syncAmbient();
+      }).observe(canvas);
+    }
+    document.addEventListener('visibilitychange', syncAmbient);
+    reducedMotion.addEventListener('change', syncAmbient);
+    syncAmbient();
+
+    canvas.addEventListener('lostpointercapture', function () { pointerId = undefined; syncAmbient(); });
   })();
 
 })();
