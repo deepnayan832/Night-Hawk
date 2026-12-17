@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**3D Indoor Wi-Fi RF Coverage Planner, Volumetric Signal Visualizer, and Site-Survey Workbench.**
+## Local Wi-Fi Intelligence · RF Surveying · 3D Mapping
 
 Live Static Preview: [deepnayan832.github.io/Night-Hawk](https://deepnayan832.github.io/Night-Hawk/)
 
@@ -41,9 +41,11 @@ flowchart LR
 ```bash
 git clone https://github.com/deepnayan832/Night-Hawk.git
 cd Night-Hawk
-pip install -r nighthawk-backend/requirements.txt
-uvicorn main:app --app-dir nighthawk-backend --reload
+pip install -r requirements.txt
+uvicorn main:app --app-dir nighthawk-backend --host 127.0.0.1 --port 8765
 ```
+
+Open the [local NightHawk app](http://127.0.0.1:8765).
 
 ## Testing
 
