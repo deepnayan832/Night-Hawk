@@ -1,21 +1,17 @@
 # Security Policy
 
-## Supported versions
+## Reporting a Vulnerability
 
-The `main` branch is the only supported version. There are no tagged releases
-yet, so fixes land on `main` rather than in a patch branch.
+If you identify a security issue in **NightHawk**, please report it privately via [GitHub Private Vulnerability Reporting](https://github.com/deepnayan832/Night-Hawk/security/advisories/new) with reproduction steps and impact details.
 
-## Reporting a vulnerability
+## Security Controls
 
-Please report suspected vulnerabilities privately through
-[GitHub's private vulnerability reporting](https://github.com/deepnayan832/Night-Hawk/security/advisories/new).
+- **Bounded Volumetric CSV Ingestion**: `parse_volumetric_csv()` enforces a `10 MB` payload ceiling (`MAX_CSV_BYTES`), `100,000`-point cap (`MAX_VOLUMETRIC_POINTS`), finite numeric validation, and coordinate/RSSI range bounds.
+- **CSV Formula-Prefix Escaping**: `sanitize_csv_cell()` neutralizes leading `=`, `+`, `-`, `@`, `\t`, and `\r` characters for untrusted strings (such as scanned Wi-Fi SSIDs) before CSV export.
+- **Path Traversal Prevention**: `safe_source_name()` strips directory components and truncates filenames before persisting source metadata.
+- **Authorized Use Only**: NightHawk is intended strictly for authorized indoor RF coverage analysis, site surveys, and educational visualization on networks you own or have explicit permission to assess.
 
-Do not open a public issue, and do not paste scan results, MAC addresses,
-SSIDs, credentials, or database files into an issue or pull request.
-
-Please include the affected file or endpoint, the steps to reproduce, and the
-impact you believe it has. This is a single-maintainer project, so expect a
-best-effort response rather than a guaranteed turnaround.
+The supported branch is `main`. Please keep scan results, database files and device addresses out of public reports.
 
 ## How NightHawk is intended to run
 
@@ -48,6 +44,3 @@ you find those patterns missing from `.gitignore`, that is a bug.
 `.github/workflows/ci.yml` compiles the Python sources, runs the unit test
 suite, rebuilds the bundled Three.js renderer, and syntax-checks the frontend.
 `.github/workflows/codeql.yml` runs code scanning.
-
-If these workflows report a failure before any step runs, the cause is at the
-account level rather than in this repository.
