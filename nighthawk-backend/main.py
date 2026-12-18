@@ -19,12 +19,11 @@ from rf import make_grid, idw_value, predict_rssi_dbm, predict_rssi_3d_dbm
 from wifi import scan_wifi, get_interfaces
 from network_intel import get_network_info, discover_local_devices, analyze_channel_congestion
 from csi import collector as csi_collector
-from volumetric import parse_volumetric_csv, safe_source_name
+from volumetric import MAX_CSV_BYTES, parse_volumetric_csv, safe_source_name
 from scanplan import build_scan_plan
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-MAX_VOLUMETRIC_CSV_BYTES = 10 * 1024 * 1024
 
 app = FastAPI(
     title="NightHawk Local API",
@@ -501,7 +500,7 @@ def csi_frames(limit: int = Query(default=30, ge=1, le=120)) -> list[dict[str, A
 async def volumetric_import(request: Request, filename: str = Query(default="uploaded.csv", max_length=160)) -> dict[str, Any]:
     raw = bytearray()
     async for chunk in request.stream():
-        if len(raw) + len(chunk) > MAX_VOLUMETRIC_CSV_BYTES:
+        if len(raw) + len(chunk) > MAX_CSV_BYTES:
             raise HTTPException(status_code=413, detail="CSV is larger than the 10 MiB limit.")
         raw.extend(chunk)
     return await run_in_threadpool(save_volumetric_csv, raw, filename)

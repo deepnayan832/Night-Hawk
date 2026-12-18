@@ -83,7 +83,7 @@ class NightHawkAPITests(unittest.TestCase):
             (b"x,y,z,rssi_dbm\n" + b" " * 64, 413),
         ):
             with self.subTest(expected_status=expected_status, body=body):
-                with patch("main.MAX_VOLUMETRIC_CSV_BYTES", 64):
+                with patch("main.MAX_CSV_BYTES", 64):
                     chunks = (body[:16], body[16:])
                     rejected = self.client.post(url, content=iter(chunks))
                 self.assertEqual(rejected.status_code, expected_status)
