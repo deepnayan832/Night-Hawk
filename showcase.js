@@ -33,6 +33,7 @@
     button.hidden = false;
     button.addEventListener('click', async () => {
       const code = document.getElementById(button.dataset.copy);
+      if (!code || !status) return;
       try {
         await navigator.clipboard.writeText(code.textContent);
         status.textContent = 'Copied ' + button.textContent.slice(5) + ' command to the clipboard.';
@@ -41,7 +42,7 @@
         if (selection) selection.selectAllChildren(code);
         status.textContent = 'Clipboard unavailable. Select and copy the command manually.';
       }
-      button.closest('li').append(status);
+      button.closest('li')?.append(status);
     });
   });
 
@@ -54,6 +55,7 @@
 
     canvas.hidden = false;
     const toggle = document.getElementById('motion-toggle');
+    if (!toggle) { canvas.hidden = true; return; }
     let motionPaused = false;
     let previousTime;
     var size = canvas.width;

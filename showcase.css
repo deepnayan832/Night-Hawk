@@ -86,9 +86,8 @@ main > section { padding-block: clamp(2rem, 6vw, 5rem); border-bottom: 1px solid
 #rf-surface-canvas:active { cursor: grabbing; }
 /* Reserve the final layout before the showcase script reveals progressive controls. */
 #rf-surface-canvas[hidden] { display: block; visibility: hidden; }
-.rf-controls[hidden],
-#surface-help[hidden] { display: flex; visibility: hidden; }
-#surface-help[hidden] { display: block; }
+.rf-controls[hidden] { display: flex; visibility: hidden; }
+#surface-help[hidden] { display: block; visibility: hidden; }
 .legend {
   display: flex;
   justify-content: center;
