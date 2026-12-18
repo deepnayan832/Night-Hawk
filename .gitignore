@@ -27,4 +27,5 @@ Thumbs.db
 .cache/
 
 # Project Nighthawk specific
-nighthawk.db
+nighthawk.db
+nighthawk.pid
