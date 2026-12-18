@@ -44,3 +44,5 @@ you find those patterns missing from `.gitignore`, that is a bug.
 `.github/workflows/ci.yml` compiles the Python sources, runs the unit test
 suite, rebuilds the bundled Three.js renderer, and syntax-checks the frontend.
 `.github/workflows/codeql.yml` runs code scanning.
+
+The API applies response headers against framing and content sniffing. Spreadsheet exports also escape formula prefixes preceded by whitespace.

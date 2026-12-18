@@ -15,7 +15,7 @@ def sanitize_csv_cell(value: object) -> object:
     """Neutralize spreadsheet formula injection for untrusted strings (e.g., Wi-Fi SSIDs)."""
     if not isinstance(value, str):
         return value
-    if value and value[0] in _FORMULA_PREFIXES:
+    if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(_FORMULA_PREFIXES):
         return "'" + value
     return value
 

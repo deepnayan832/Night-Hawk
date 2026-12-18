@@ -50,7 +50,8 @@ Open the [local NightHawk app](http://127.0.0.1:8765).
 ## Testing
 
 ```bash
-PYTHONPATH=nighthawk-backend python3 -m pytest nighthawk-backend/tests -v
+cd nighthawk-backend
+python -m unittest discover -s tests -v
 ```
 
 The test suite covers FastAPI endpoints, 3D RF propagation math, CSI IQ parsing, volumetric CSV validation (size ceiling, formula-prefix escaping, range checks), SQLite persistence, scan waypoint planning, network intelligence, and Windows `netsh` parsing.
@@ -62,3 +63,5 @@ See [SECURITY.md](SECURITY.md) for security controls and vulnerability reporting
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+The static preview supports light and dark themes. The local renderer runs on demand. Rebuild it with `npm install` and `npm run build` in `nighthawk-ui` after editing the Three.js source.

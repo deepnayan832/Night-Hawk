@@ -8,6 +8,7 @@ import platform
 from pathlib import Path
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -18,7 +19,7 @@ from rf import make_grid, idw_value, predict_rssi_dbm, predict_rssi_3d_dbm
 from wifi import scan_wifi, get_interfaces
 from network_intel import get_network_info, discover_local_devices, analyze_channel_congestion
 from csi import collector as csi_collector
-from volumetric import parse_volumetric_csv, safe_source_name
+from volumetric import MAX_CSV_BYTES, parse_volumetric_csv, safe_source_name, sanitize_csv_cell
 from scanplan import build_scan_plan
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,6 +31,23 @@ app = FastAPI(
     description="Local-first Wi-Fi survey, floor-plan and RF analysis service.",
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next: Any) -> Response:
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path not in {"/docs", "/redoc", "/openapi.json"}:
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'self'; object-src 'none'; "
+            "script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; font-src 'self' data:; "
+            "connect-src 'self'; form-action 'self'; frame-ancestors 'none'",
+        )
+    return response
 
 
 class RouterModel(BaseModel):
@@ -101,6 +119,11 @@ def startup() -> None:
 @app.get("/", include_in_schema=False)
 def home() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
 
 
 @app.get("/api/health")
@@ -200,16 +223,16 @@ def wifi_history_export_csv() -> Response:
             continue
         for net in full_scan.get("networks", []):
             writer.writerow([
-                s["id"],
-                full_scan.get("scanned_at", ""),
-                net.get("ssid", ""),
-                net.get("bssid", ""),
-                net.get("signal_percent", ""),
-                net.get("rssi_dbm_estimate", ""),
-                net.get("channel", ""),
-                net.get("band", ""),
-                net.get("radio_type", ""),
-                net.get("authentication", ""),
+                sanitize_csv_cell(s["id"]),
+                sanitize_csv_cell(full_scan.get("scanned_at", "")),
+                sanitize_csv_cell(net.get("ssid", "")),
+                sanitize_csv_cell(net.get("bssid", "")),
+                sanitize_csv_cell(net.get("signal_percent", "")),
+                sanitize_csv_cell(net.get("rssi_dbm_estimate", "")),
+                sanitize_csv_cell(net.get("channel", "")),
+                sanitize_csv_cell(net.get("band", "")),
+                sanitize_csv_cell(net.get("radio_type", "")),
+                sanitize_csv_cell(net.get("authentication", "")),
                 1 if net.get("is_connected") else 0,
             ])
     return Response(
@@ -397,7 +420,10 @@ def survey_export_csv(session_id: int) -> Response:
               "rssi_dbm", "signal_percent", "measurement_source", "created_at"]
     writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(points)
+    writer.writerows(
+        {key: sanitize_csv_cell(row.get(key)) for key in fields if key in row}
+        for row in points
+    )
     return Response(
         content=buffer.getvalue(), media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="nighthawk-survey-{session_id}.csv"'},
@@ -497,9 +523,25 @@ def csi_frames(limit: int = Query(default=30, ge=1, le=120)) -> list[dict[str, A
 
 @app.post("/api/volumetric/import")
 async def volumetric_import(request: Request, filename: str = Query(default="uploaded.csv", max_length=160)) -> dict[str, Any]:
-    raw = await request.body()
-    if len(raw) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV is larger than the 10 MB limit.")
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            size = int(content_length)
+            if size < 0:
+                raise ValueError
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length.") from exc
+        if size > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV is larger than the 10 MiB limit.")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV is larger than the 10 MiB limit.")
+        raw.extend(chunk)
+    return await run_in_threadpool(save_volumetric_csv, raw, filename)
+
+
+def save_volumetric_csv(raw: bytearray, filename: str) -> dict[str, Any]:
     try:
         content = raw.decode("utf-8-sig")
         points = parse_volumetric_csv(content)

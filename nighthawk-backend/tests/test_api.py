@@ -130,6 +130,63 @@ class NightHawkAPITests(unittest.TestCase):
         del_res = self.client.delete(f"/api/wifi/history/{r1['id']}")
         self.assertEqual(del_res.status_code, 200)
 
+    def test_security_headers_favicon_three_bundle_and_csv_injection_neutralization(self):
+        home_res = self.client.get("/")
+        self.assertEqual(home_res.status_code, 200)
+        self.assertEqual(home_res.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(home_res.headers.get("x-frame-options"), "DENY")
+        self.assertIn("script-src 'self'", home_res.headers.get("content-security-policy", ""))
+
+        fav_res = self.client.get("/favicon.ico")
+        self.assertEqual(fav_res.status_code, 200)
+
+        bundle_res = self.client.get("/static/three-scene.js")
+        self.assertEqual(bundle_res.status_code, 200)
+
+        evil_scan = {
+            "platform": "Windows 11",
+            "scanned_at": "2026-12-12T10:00:00Z",
+            "connected": {"ssid": "=CMD|'/C calc'!A0", "bssid": "00:11:22:33:44:55", "signal_percent": 75, "rssi_dbm_estimate": -62.5},
+            "networks": [
+                {
+                    "ssid": "=CMD|'/C calc'!A0",
+                    "bssid": "@evil",
+                    "signal_percent": 75,
+                    "rssi_dbm_estimate": -62.5,
+                    "channel": 1,
+                    "band": "2.4 GHz",
+                    "radio_type": "+802.11ax",
+                    "authentication": "-WPA3",
+                }
+            ],
+        }
+        db.save_wifi_scan(evil_scan)
+        history_csv = self.client.get("/api/wifi/history/export.csv")
+        self.assertEqual(history_csv.status_code, 200)
+        self.assertIn("'=CMD|'/C calc'!A0", history_csv.text)
+        self.assertIn("'@evil", history_csv.text)
+        self.assertIn("'+802.11ax", history_csv.text)
+        self.assertIn("'-WPA3", history_csv.text)
+        self.assertIn("-62.5", history_csv.text)
+
+        session = self.client.post("/api/surveys", json={"name": "CSV safety"}).json()
+        self.client.post(
+            f"/api/surveys/{session['id']}/points",
+            json={"x": 2, "y": 3, "floor_id": "floor_1", "ssid": "=SUM(1,2)", "rssi_dbm": -61, "measurement_source": "manual"},
+        )
+        survey_csv = self.client.get(f"/api/surveys/{session['id']}/export.csv")
+        self.assertEqual(survey_csv.status_code, 200)
+        self.assertIn("'=SUM(1,2)", survey_csv.text)
+        self.assertIn("-61", survey_csv.text)
+
+    def test_volumetric_import_rejects_oversized_payloads(self):
+        res = self.client.post(
+            "/api/volumetric/import?filename=too-big.csv",
+            content=b"x,y,z,rssi_dbm\n" + (b"1,2,3,-55\n" * 1100000),
+            headers={"Content-Type": "text/csv"},
+        )
+        self.assertEqual(res.status_code, 413)
+
 
 if __name__ == "__main__":
     unittest.main()

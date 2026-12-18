@@ -4,11 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b14">
-<meta name="description" content="NightHawk v1.2.0 — World-class local-first Wi-Fi intelligence, real-time RF surveying, 2.4/5GHz spectrum analysis, and interactive 3D signal visualization for Windows.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; form-action 'self'">
+<meta name="description" content="NightHawk v1.2.0 — Local-first Windows Wi-Fi intelligence, RF surveying, 2.4/5 GHz spectrum analysis, and interactive 3D signal visualization.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NightHawk · Wi-Fi Intelligence &amp; 3D RF Mapping Platform">
+<meta property="og:description" content="Local-first Windows Wi-Fi scanner, passive ARP device discovery, and interactive 3D floor-plan &amp; RF surface mapping.">
+<meta property="og:url" content="https://deepnayan832.github.io/Night-Hawk/">
+<meta property="og:image" content="https://deepnayan832.github.io/Night-Hawk/favicon.svg">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://deepnayan832.github.io/Night-Hawk/">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <title>NightHawk · Wi-Fi Intelligence & 3D RF Mapping Platform</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #070b14;
@@ -29,16 +36,31 @@
   --line: rgba(255, 255, 255, 0.08);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  overflow-x: clip;
   position: relative;
   min-height: 100vh;
   line-height: 1.6;
 }
+.skip-link {
+  position: fixed;
+  z-index: 200;
+  top: 10px;
+  left: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(0, 240, 255, 0.5);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: translateY(0); }
 #particle-canvas {
   position: fixed;
   top: 0; left: 0;
@@ -555,6 +577,15 @@ footer {
   .step-container { grid-template-columns: minmax(0, 1fr); }
   .nav-links { display: none; }
 }
+@media (max-width: 520px) {
+  .wrap { padding: 0 14px; }
+  .nav-glass { padding: 10px 14px; gap: 8px; }
+  .brand { font-size: 0.92rem; letter-spacing: 0.06em; }
+  .nav-cta { white-space: nowrap; font-size: 0.72rem; padding: 6px 10px; }
+  .radar-container { width: 100%; max-width: 280px; height: auto; aspect-ratio: 1; }
+  #radar-canvas { width: 100%; height: 100%; }
+  .quick-cmd { max-width: 100%; font-size: 0.78rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -563,6 +594,7 @@ footer {
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 
 <canvas id="particle-canvas"></canvas>
 <div class="ambient-glow glow-top"></div>
@@ -587,7 +619,7 @@ footer {
   </header>
 </div>
 
-<main class="wrap">
+<main class="wrap" id="main-content" tabindex="-1">
   <!-- Hero -->
   <section class="hero">
     <div>
@@ -595,7 +627,7 @@ footer {
         <span class="pulse-dot"></span>
         v1.2.0 Active · Hardware-Verified Windows 10/11
       </div>
-      <h1>See your Wi-Fi<br><em>in a new dimension.</em></h1>
+      <h1>See your Wi-Fi <br><em>in a new dimension.</em></h1>
       <p class="hero-lead">
         NightHawk is a local-first Windows 10/11 application for real-time Wi-Fi adapter telemetry, local network health, non-intrusive ARP device discovery, 2.4/5 GHz spectrum analysis, and interactive 3D signal visualization with Orbit, Top-Down, and Room-Walk camera modes.
       </p>
@@ -609,7 +641,7 @@ footer {
       </div>
       <div class="quick-cmd">
         <span>pwsh -File .\start.ps1</span>
-        <button class="copy-btn" onclick="navigator.clipboard.writeText('pwsh -File .\\start.ps1'); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy', 2000)">Copy</button>
+        <button class="copy-btn" id="copy-quickstart-btn" type="button" data-command="pwsh -File .\start.ps1">Copy</button>
       </div>
     </div>
 
@@ -656,13 +688,14 @@ footer {
         <h3>3D Signal Surface</h3>
         <p>Explore a simulated signal surface. Height and color show relative strength. The Windows app can map actual readings across floors.</p>
         <div class="rf-canvas-box">
-          <canvas id="rf-surface-canvas" role="img" aria-label="Simulated signal surface with two peaks and weaker coverage around the edges">Simulated signal surface with two peaks and weaker coverage around the edges.</canvas>
+          <canvas id="rf-surface-canvas" tabindex="0" role="img" aria-label="Simulated signal surface with two peaks and weaker coverage around the edges. Use left and right arrow keys or drag to rotate.">Simulated signal surface with two peaks and weaker coverage around the edges.</canvas>
         </div>
-        <div class="rf-controls" role="group" aria-label="Camera controls" hidden>
+        <div class="rf-controls" role="group" aria-label="Camera and motion controls" hidden>
           <button type="button" data-rf-view="orbit" aria-pressed="true">Orbit</button>
           <button type="button" data-rf-view="top" aria-pressed="false">Top down</button>
           <button type="button" data-rf-turn="-1">Rotate left</button>
           <button type="button" data-rf-turn="1">Rotate right</button>
+          <button type="button" id="motion-toggle" aria-pressed="false">Pause motion</button>
         </div>
         <div class="rf-legend">Weaker <span class="rf-scale" aria-hidden="true"></span> Stronger</div>
       </div>
@@ -765,314 +798,6 @@ cd Night-Hawk</pre>
   </div>
 </footer>
 
-<script>
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-// --- Particle Constellation Canvas ---
-(function() {
-  const canvas = document.getElementById('particle-canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  let width, height, particles = [];
-  let frame;
-  const PARTICLE_COUNT = 45;
-
-  function resize() {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  class Particle {
-    constructor() {
-      this.x = Math.random() * width;
-      this.y = Math.random() * height;
-      this.vx = (Math.random() - 0.5) * 0.4;
-      this.vy = (Math.random() - 0.5) * 0.4;
-      this.radius = Math.random() * 1.5 + 0.8;
-    }
-    update() {
-      this.x += this.vx;
-      this.y += this.vy;
-      if (this.x < 0 || this.x > width) this.vx *= -1;
-      if (this.y < 0 || this.y > height) this.vy *= -1;
-    }
-    draw() {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.4)';
-      ctx.fill();
-    }
-  }
-
-  for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(new Particle());
-
-  function animate() {
-    if (reducedMotion.matches) return;
-    ctx.clearRect(0, 0, width, height);
-    for (let i = 0; i < particles.length; i++) {
-      particles[i].update();
-      particles[i].draw();
-      for (let j = i + 1; j < particles.length; j++) {
-        const dx = particles[i].x - particles[j].x;
-        const dy = particles[i].y - particles[j].y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 130) {
-          ctx.beginPath();
-          ctx.moveTo(particles[i].x, particles[i].y);
-          ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.strokeStyle = `rgba(0, 240, 255, ${0.15 * (1 - dist / 130)})`;
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        }
-      }
-    }
-    frame = requestAnimationFrame(animate);
-  }
-  reducedMotion.addEventListener('change', () => {
-    cancelAnimationFrame(frame);
-    animate();
-  });
-  animate();
-})();
-
-// --- Simulated radar preview ---
-(function() {
-  const canvas = document.getElementById('radar-canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const size = canvas.width;
-  const center = size / 2;
-  const radius = center - 12;
-  let angle = 0;
-  let frame;
-
-  const blips = [
-    { dist: 0.35, ang: 0.8, name: 'Demo_AP', rssi: '-36 dBm', speed: '390M', color: '#00f0ff' },
-    { dist: 0.65, ang: 2.2, name: 'Office_5G', rssi: '-58 dBm', speed: '210M', color: '#10b981' },
-    { dist: 0.85, ang: 4.1, name: 'Guest_Mesh', rssi: '-72 dBm', speed: '86M', color: '#f59e0b' }
-  ];
-
-  function drawRadar() {
-    ctx.clearRect(0, 0, size, size);
-
-    // Background circle
-    ctx.beginPath();
-    ctx.arc(center, center, radius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(7, 14, 26, 0.9)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Concentric grid rings
-    for (let r = 0.25; r <= 1.0; r += 0.25) {
-      ctx.beginPath();
-      ctx.arc(center, center, radius * r, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.12)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // Crosshairs
-    ctx.beginPath();
-    ctx.moveTo(center - radius, center);
-    ctx.lineTo(center + radius, center);
-    ctx.moveTo(center, center - radius);
-    ctx.lineTo(center, center + radius);
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.1)';
-    ctx.stroke();
-
-    // Rotating Sweep
-    const sweepGrad = ctx.createConicGradient(angle, center, center);
-    sweepGrad.addColorStop(0, 'rgba(0, 240, 255, 0.45)');
-    sweepGrad.addColorStop(0.12, 'rgba(0, 240, 255, 0.0)');
-    sweepGrad.addColorStop(1, 'rgba(0, 240, 255, 0.0)');
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(center, center, radius, 0, Math.PI * 2);
-    ctx.fillStyle = sweepGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // Sweep Line
-    const lx = center + Math.cos(angle) * radius;
-    const ly = center + Math.sin(angle) * radius;
-    ctx.beginPath();
-    ctx.moveTo(center, center);
-    ctx.lineTo(lx, ly);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Blips
-    blips.forEach(b => {
-      const bx = center + Math.cos(b.ang) * (radius * b.dist);
-      const by = center + Math.sin(b.ang) * (radius * b.dist);
-
-      ctx.beginPath();
-      ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = b.color;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 10;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.font = '10px JetBrains Mono';
-      ctx.fillText(`${b.name} (${b.rssi})`, bx + 8, by + 3);
-    });
-
-    angle += 0.022;
-    if (angle > Math.PI * 2) angle = 0;
-    if (!reducedMotion.matches) frame = requestAnimationFrame(drawRadar);
-  }
-  reducedMotion.addEventListener('change', () => {
-    cancelAnimationFrame(frame);
-    drawRadar();
-  });
-  drawRadar();
-})();
-
-// --- Interactive 3D signal surface preview ---
-(function() {
-  const canvas = document.getElementById('rf-surface-canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const controls = document.querySelector('.rf-controls');
-  const viewButtons = [...controls.querySelectorAll('[data-rf-view]')];
-  const segments = 18;
-  const points = Array.from({ length: segments + 1 }, (_, row) =>
-    Array.from({ length: segments + 1 }, (_, column) => {
-      const x = column * 2 / segments - 1;
-      const y = row * 2 / segments - 1;
-      const westPeak = Math.exp(-5.5 * ((x + 0.43) ** 2 + (y - 0.29) ** 2));
-      const eastPeak = Math.exp(-9 * ((x - 0.47) ** 2 + (y + 0.35) ** 2));
-      return { x, y, strength: 0.92 * westPeak + 0.72 * eastPeak };
-    })
-  );
-  let yaw = -0.63;
-  let pitch = 0.56;
-  let pointerId;
-  let lastX;
-  let frame;
-
-  function drawSurface() {
-    frame = undefined;
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    const scale = Math.min(w / 3.06, h / (pitch === Math.PI / 2 ? 3.06 : 2.18));
-    const cosYaw = Math.cos(yaw);
-    const sinYaw = Math.sin(yaw);
-    const cosPitch = Math.cos(pitch);
-    const sinPitch = Math.sin(pitch);
-
-    function project({ x, y }, height) {
-      const across = x * cosYaw - y * sinYaw;
-      const back = x * sinYaw + y * cosYaw;
-      return {
-        x: w / 2 + across * scale,
-        y: h / 2 + (back * sinPitch - height * cosPitch) * scale,
-        depth: back * cosPitch + height * sinPitch
-      };
-    }
-
-    function trace(corners) {
-      ctx.beginPath();
-      ctx.moveTo(corners[0].x, corners[0].y);
-      for (const corner of corners.slice(1)) ctx.lineTo(corner.x, corner.y);
-      ctx.closePath();
-    }
-
-    const floor = [points[0][0], points[0][segments], points[segments][segments], points[segments][0]];
-    trace(floor.map(point => project(point, -0.38)));
-    ctx.fillStyle = '#102039';
-    ctx.strokeStyle = '#315372';
-    ctx.lineWidth = Math.max(1, scale / 110);
-    ctx.fill();
-    ctx.stroke();
-
-    const projected = points.map(row => row.map(point => project(point, point.strength * 0.85 - 0.26)));
-    const tiles = [];
-    for (let row = 0; row < segments; row++) {
-      for (let column = 0; column < segments; column++) {
-        const corners = [projected[row][column], projected[row][column + 1], projected[row + 1][column + 1], projected[row + 1][column]];
-        const strength = (points[row][column].strength + points[row + 1][column + 1].strength) / 2;
-        const depth = corners.reduce((sum, corner) => sum + corner.depth, 0) / 4;
-        tiles.push({ corners, depth, strength });
-      }
-    }
-    tiles.sort((a, b) => a.depth - b.depth);
-    ctx.lineWidth = Math.max(0.7, scale / 170);
-    ctx.strokeStyle = 'rgba(179, 242, 245, 0.3)';
-    for (const tile of tiles) {
-      trace(tile.corners);
-      ctx.fillStyle = `hsl(${229 - tile.strength * 62} 54% ${36 + tile.strength * 21}%)`;
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-
-  function queueDraw() {
-    if (frame === undefined) frame = requestAnimationFrame(drawSurface);
-  }
-
-  function resize() {
-    const density = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(canvas.clientWidth * density);
-    canvas.height = Math.round(canvas.clientHeight * density);
-    queueDraw();
-  }
-  new ResizeObserver(resize).observe(canvas);
-  resize();
-  controls.hidden = false;
-
-  for (const button of viewButtons) {
-    button.addEventListener('click', () => {
-      pitch = button.dataset.rfView === 'top' ? Math.PI / 2 : 0.56;
-      for (const view of viewButtons) view.setAttribute('aria-pressed', String(view === button));
-      queueDraw();
-    });
-  }
-  for (const button of controls.querySelectorAll('[data-rf-turn]')) {
-    button.addEventListener('click', () => {
-      yaw += Number(button.dataset.rfTurn) * Math.PI / 8;
-      queueDraw();
-    });
-  }
-  canvas.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    pointerId = event.pointerId;
-    lastX = event.clientX;
-    canvas.setPointerCapture(pointerId);
-  });
-  canvas.addEventListener('pointermove', event => {
-    if (event.pointerId !== pointerId) return;
-    yaw += (event.clientX - lastX) / 140;
-    lastX = event.clientX;
-    queueDraw();
-  });
-  canvas.addEventListener('lostpointercapture', () => { pointerId = undefined; });
-})();
-
-// --- 3D Mouse Parallax Tilt for Bento Cards ---
-document.querySelectorAll('.bento-card:not(.rf-preview)').forEach(card => {
-  card.addEventListener('mousemove', e => {
-    if (reducedMotion.matches) return;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-    const rx = -(y / rect.height) * 10;
-    const ry = (x / rect.width) * 10;
-    card.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) scale3d(1.015, 1.015, 1.015)`;
-  });
-  card.addEventListener('mouseleave', () => {
-    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
-  });
-});
-</script>
+<script src="./showcase.js" defer></script>
 </body>
 </html>

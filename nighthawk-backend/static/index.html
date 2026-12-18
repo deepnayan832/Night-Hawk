@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080d18">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <title>NightHawk — Local Wi-Fi Intelligence</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="#"><span class="brand-mark">N</span><span>NIGHT<span class="cyan">HAWK</span><small>WI-FI INTELLIGENCE</small></span></a>
@@ -29,10 +31,10 @@
       <div class="side-version">NIGHTHAWK 1.1 · WINDOWS</div>
     </div>
   </aside>
-  <main class="main">
+  <main class="main" id="main-content" tabindex="-1">
     <header class="topbar">
       <div><div class="eyebrow">WIRELESS ENVIRONMENT ANALYSIS</div><h1 id="pageTitle">Overview</h1></div>
-      <div class="top-actions"><span class="api-status" id="apiStatus"><i></i> Connecting</span><button class="icon-btn" id="refreshAll" title="Refresh data">↻</button></div>
+      <div class="top-actions"><span class="api-status" id="apiStatus"><i></i> Connecting</span><button class="btn secondary tiny" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to light theme">Light</button><button class="icon-btn" id="refreshAll" type="button" title="Refresh data" aria-label="Refresh data">↻</button></div>
     </header>
 
     <section class="view active" id="view-overview">
@@ -332,13 +334,14 @@
             <p>Interactive Three.js WebGL room geometry with orbit controls.</p>
           </div>
           <div class="cam-modes">
-            <button class="btn tiny secondary active" data-cam="perspective">3D Orbit</button>
-            <button class="btn tiny secondary" data-cam="top_down">Top-Down</button>
-            <button class="btn tiny secondary" data-cam="room_walk">Room Walk</button>
+            <button class="btn tiny secondary active" type="button" data-cam="perspective">3D Orbit</button>
+            <button class="btn tiny secondary" type="button" data-cam="top_down">Top-Down</button>
+            <button class="btn tiny secondary" type="button" data-cam="room_walk">Room Walk</button>
+            <button class="btn tiny secondary" type="button" data-pause-scene="sceneCanvas" aria-pressed="false">Pause</button>
           </div>
           <label class="orbit-label">Rotate <input id="orbit" type="range" min="-60" max="60" value="0"></label>
         </div>
-        <div class="canvas-wrap scene-wrap"><div id="sceneCanvas" class="three-host"></div></div>
+        <div class="canvas-wrap scene-wrap"><div id="sceneCanvas" class="three-host" tabindex="0" aria-label="Interactive 3D floor plan. Drag or use arrow keys to orbit, plus or minus to zoom, R to reset."></div></div>
       </div>
     </section>
 
@@ -347,7 +350,7 @@
       <div class="map-legend"><span><i class="legend strong"></i> Strong ≥ -55 dBm</span><span><i class="legend medium"></i> Medium -56 to -70</span><span><i class="legend weak"></i> Weak -71 to -85</span><span><i class="legend dead"></i> Very weak below -85</span></div>
       <div class="panel"><div class="panel-head"><div><h3 id="coverageTitle">Theoretical coverage model</h3><p id="coverageSubtitle">Select a map type to calculate a coverage surface.</p></div><span class="status-tag" id="coverageType">NOT LOADED</span></div><div class="canvas-wrap heat-wrap"><canvas id="heatCanvas"></canvas></div><div class="canvas-foot"><span id="coverageRange">No data</span><span id="coverageCount">—</span></div></div>
       <div class="notice"><b>Interpretation</b><p>Measured map = IDW interpolation between saved survey points. Model map = free-space path loss plus per-wall material attenuation. The model does not include detailed antenna patterns, furniture, neighboring interference or calibrated material measurements.</p></div>
-      <div class="panel scene-panel"><div class="panel-head"><div><h3>3D RF coverage surface</h3><p>Signal strength is mapped to elevation; drag the angle slider to rotate the projected surface.</p></div><label class="orbit-label">Rotate <input id="coverageOrbit" type="range" min="-60" max="60" value="0"></label></div><div class="canvas-wrap scene-wrap"><div id="coverage3dCanvas" class="three-host"></div></div><div class="canvas-foot"><span>Higher surface = stronger signal</span><span>Three.js WebGL surface · orbit controls</span></div></div>
+      <div class="panel scene-panel"><div class="panel-head"><div><h3>3D RF coverage surface</h3><p>Signal strength is mapped to elevation; drag the angle slider to rotate the projected surface.</p></div><div class="cam-modes"><button class="btn tiny secondary" type="button" data-pause-scene="coverage3dCanvas" aria-pressed="false">Pause</button><label class="orbit-label">Rotate <input id="coverageOrbit" type="range" min="-60" max="60" value="0"></label></div></div><div class="canvas-wrap scene-wrap"><div id="coverage3dCanvas" class="three-host" tabindex="0" aria-label="Interactive 3D RF coverage surface. Drag or use arrow keys to orbit, R to reset."></div></div><div class="canvas-foot"><span>Higher surface = stronger signal</span><span>Three.js WebGL surface · orbit controls</span></div></div>
     </section>
     <section class="view" id="view-csi">
       <div class="view-intro"><div><div class="eyebrow">TIER 2 · OPTIONAL ESP32 HARDWARE</div><h2>Channel State Information</h2><p>Connect an ESP32 flashed with compatible ESP32-CSI-Tool firmware and inspect live CSI amplitude and channel variation.</p></div><button class="btn secondary" id="refreshCsiPorts">↻ Refresh ports</button></div>
@@ -362,7 +365,7 @@
       <div class="toolbar"><label>CSV dataset<input type="file" id="volumetricFile" accept=".csv,text/csv"></label><button class="btn primary" id="importVolumetric">Import point cloud</button><button class="btn secondary" id="reloadVolumetric">Reload saved data</button></div>
       <div class="toolbar"><label>Width (m)<input type="number" id="scanWidth" min=".1" max="100" step=".1" value="10"></label><label>Depth (m)<input type="number" id="scanDepth" min=".1" max="100" step=".1" value="8"></label><label>Height (m)<input type="number" id="scanHeight" min=".1" max="100" step=".1" value="2.4"></label><label>Step (m)<input type="number" id="scanStep" min=".02" max="5" step=".05" value=".25"></label><button class="btn secondary" id="downloadScanPlan">↓ Download waypoint plan</button></div>
       <div class="scanner-summary"><div><span>POINTS IN DATASET</span><strong id="volumeCount">0</strong><small id="volumeSource">No dataset imported</small></div><div><span>RSSI RANGE</span><strong id="volumeRange">—</strong><small>Imported values in dBm</small></div></div>
-      <div class="panel"><div class="panel-head"><div><h3>3D spatial RSSI point cloud</h3><p>Drag to orbit · scroll to zoom · point colour represents signal strength.</p></div><span class="status-tag">REAL CSV DATA</span></div><div class="canvas-wrap"><div id="volumetricScene" class="three-host"></div></div></div>
+      <div class="panel"><div class="panel-head"><div><h3>3D spatial RSSI point cloud</h3><p>Drag or use arrow keys to orbit · +/- to zoom · R to reset.</p></div><div class="cam-modes"><button class="btn tiny secondary" type="button" data-pause-scene="volumetricScene" aria-pressed="false">Pause</button><span class="status-tag">REAL CSV DATA</span></div></div><div class="canvas-wrap"><div id="volumetricScene" class="three-host" tabindex="0" aria-label="Interactive 3D volumetric RSSI point cloud. Drag or use arrow keys to orbit."></div></div></div>
       <div class="notice warning-notice"><b>Physical motorized scanner</b><p>This viewer imports already-recorded x,y,z,RSSI data. The motor controller, gantry movement protocol, homing sequence and emergency-stop circuit are hardware-specific and are not controlled by this release. Do not connect or move a motorized rig using a guessed controller protocol.</p></div>
     </section>
     <footer><span> NIGHTHAWK <i>LOCAL-FIRST WI-FI INTELLIGENCE</i></span><span id="dataLocation">Data stays on this PC · SQLite</span></footer>

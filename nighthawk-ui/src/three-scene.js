@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const instances = new Map();
+const reducedMotion = typeof window !== "undefined" && window.matchMedia
+  ? window.matchMedia("(prefers-reduced-motion: reduce)")
+  : { matches: false, addEventListener() {}, removeEventListener() {} };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const valueColor = (value) => {
   const t = clamp((Number(value) + 100) / 50, 0, 1);
@@ -68,28 +71,135 @@ function getInstance(elementId) {
   const root = new THREE.Group();
   scene.add(root);
   let resizeObserver = null;
+  let intersectionObserver = null;
+  let isVisible = true;
+  let isPaused = false;
+  let isUpdatingControls = false;
+  let rafId = null;
+  let settleFrames = 0;
+
   if (typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver(() => resize());
     resizeObserver.observe(host);
   }
+  function renderNow() {
+    isUpdatingControls = true;
+    try {
+      controls.update();
+    } finally {
+      isUpdatingControls = false;
+    }
+    renderer.render(scene, camera);
+  }
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+  function tick() {
+    rafId = null;
+    if (!isVisible || document.hidden || isPaused) return;
+    renderNow();
+    if (settleFrames > 0) {
+      settleFrames--;
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+  function requestRender(frames = 2) {
+    renderNow();
+    if (!isVisible || document.hidden || isPaused || reducedMotion.matches) {
+      stopLoop();
+      return;
+    }
+    settleFrames = Math.max(settleFrames, frames);
+    if (rafId === null) {
+      rafId = requestAnimationFrame(tick);
+    }
+  }
   function resize() {
     const width = Math.max(host.clientWidth, 320);
     const height = Math.max(host.clientHeight, 260);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    requestRender(2);
   }
-  function animate() {
-    controls.update();
-    renderer.render(scene, camera);
+  function onControlsChange() {
+    if (isUpdatingControls) return;
+    requestRender(reducedMotion.matches ? 1 : 24);
   }
-  renderer.setAnimationLoop(animate);
+  function onVisibilityChange() {
+    if (document.hidden) stopLoop();
+    else requestRender(2);
+  }
+  function onHostKeyDown(event) {
+    const target = controls.target || new THREE.Vector3();
+    const offset = camera.position.clone().sub(target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      spherical.theta += 0.14;
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      spherical.theta -= 0.14;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      spherical.phi = clamp(spherical.phi - 0.1, 0.08, Math.PI * 0.48);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      spherical.phi = clamp(spherical.phi + 0.1, 0.08, Math.PI * 0.48);
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      spherical.radius = clamp(spherical.radius * 0.88, controls.minDistance, controls.maxDistance);
+    } else if (event.key === "-") {
+      event.preventDefault();
+      spherical.radius = clamp(spherical.radius * 1.12, controls.minDistance, controls.maxDistance);
+    } else if (event.key.toLowerCase() === "r" || event.key === "0") {
+      event.preventDefault();
+      camera.position.set(13, 12, 15);
+      controls.target.set(0, 0, 0);
+      requestRender(4);
+      return;
+    } else {
+      return;
+    }
+    offset.setFromSpherical(spherical);
+    camera.position.copy(target).add(offset);
+    camera.lookAt(target);
+    requestRender(4);
+  }
+  if (typeof IntersectionObserver !== "undefined") {
+    intersectionObserver = new IntersectionObserver(entries => {
+      isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+      if (!isVisible) stopLoop();
+      else requestRender(2);
+    }, { threshold: 0.05 });
+    intersectionObserver.observe(host);
+  }
+  controls.addEventListener("change", onControlsChange);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  host.addEventListener("keydown", onHostKeyDown);
+  resize();
   instance = {
     host, renderer, scene, camera, controls, root,
     resize,
+    requestRender,
+    setPaused(paused) {
+      isPaused = Boolean(paused);
+      if (isPaused) stopLoop();
+      else requestRender(4);
+      return isPaused;
+    },
+    isPaused: () => isPaused,
     dispose() {
-      renderer.setAnimationLoop(null);
+      stopLoop();
       resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
+      controls.removeEventListener("change", onControlsChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      host.removeEventListener("keydown", onHostKeyDown);
       controls.dispose();
       root.traverse(obj => {
         obj.geometry?.dispose?.();
@@ -282,7 +392,14 @@ export function setCameraMode(elementId, mode = "perspective") {
     camera.lookAt(target);
   }
   controls.update();
+  if (typeof instance.requestRender === "function") instance.requestRender(4);
   return true;
+}
+
+export function toggleScenePause(elementId) {
+  const instance = instances.get(elementId);
+  if (!instance) return false;
+  return instance.setPaused(!instance.isPaused());
 }
 
 export function disposeScene(elementId) {
