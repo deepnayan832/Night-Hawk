@@ -130,36 +130,29 @@ class NightHawkAPITests(unittest.TestCase):
         del_res = self.client.delete(f"/api/wifi/history/{r1['id']}")
         self.assertEqual(del_res.status_code, 200)
 
+    def test_csv_cell_formula_prefix_sanitization_preserves_numbers(self):
+        from volumetric import sanitize_csv_cell
+
+        for value in ("=SUM(A1:A2)", "+1+1", "@AVERAGE(B1:B5)", "-formula", "  =2+2", "\ttext"):
+            self.assertEqual(sanitize_csv_cell(value), "'" + value)
+        for value in (-62.5, 42, "Office_5G"):
+            self.assertEqual(sanitize_csv_cell(value), value)
+
+    def test_security_headers_and_csv_size_limit(self):
+        from volumetric import MAX_CSV_BYTES
+        from unittest.mock import patch
+
+        resp = self.client.get("/api/hardware/status")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(resp.headers.get("x-frame-options"), "DENY")
+        self.assertEqual(resp.headers.get("referrer-policy"), "strict-origin-when-cross-origin")
+        url = "/api/volumetric/import"
+        oversized = self.client.post(url, content=b"x", headers={"Content-Length": str(MAX_CSV_BYTES + 1)})
+        self.assertEqual(oversized.status_code, 413)
+        with patch("main.MAX_CSV_BYTES", 8):
+            self.assertEqual(self.client.post(url, content=iter([b"1234", b"56789"])).status_code, 413)
+
 
 if __name__ == "__main__":
     unittest.main()
-
-
-def test_csv_cell_formula_prefix_sanitization_preserves_numbers():
-    from main import sanitize_csv_cell
-
-    assert sanitize_csv_cell("=SUM(A1:A2)") == "'=SUM(A1:A2)"
-    assert sanitize_csv_cell("+1+1") == "'+1+1"
-    assert sanitize_csv_cell("@AVERAGE(B1:B5)") == "'@AVERAGE(B1:B5)"
-    assert sanitize_csv_cell("-formula") == "'-formula"
-    assert sanitize_csv_cell(-62.5) == -62.5
-    assert sanitize_csv_cell(42) == 42
-    assert sanitize_csv_cell("Office_5G") == "Office_5G"
-
-
-def test_security_headers_and_csv_size_limit():
-    from main import MAX_CSV_UPLOAD_BYTES
-
-    with TestClient(app) as client:
-        resp = client.get("/api/hardware/status")
-        assert resp.status_code == 200
-        assert resp.headers.get("x-content-type-options") == "nosniff"
-        assert resp.headers.get("x-frame-options") == "DENY"
-        assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
-
-        oversized = client.post(
-            "/api/volumetric/import",
-            content=b"x,y,z,rssi_dbm\n0,0,0,-50\n",
-            headers={"Content-Length": str(MAX_CSV_UPLOAD_BYTES + 1)},
-        )
-        assert oversized.status_code == 413

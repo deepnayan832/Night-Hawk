@@ -8,6 +8,7 @@ import platform
 from pathlib import Path
 from typing import Any
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -18,7 +19,7 @@ from rf import make_grid, idw_value, predict_rssi_dbm, predict_rssi_3d_dbm
 from wifi import scan_wifi, get_interfaces
 from network_intel import get_network_info, discover_local_devices, analyze_channel_congestion
 from csi import collector as csi_collector
-from volumetric import parse_volumetric_csv, safe_source_name
+from volumetric import MAX_CSV_BYTES, parse_volumetric_csv, safe_source_name, sanitize_csv_cell
 from scanplan import build_scan_plan
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,20 +31,6 @@ app = FastAPI(
     description="Local-first Wi-Fi survey, floor-plan and RF analysis service.",
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-MAX_CSV_UPLOAD_BYTES = 10 * 1024 * 1024
-_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-
-
-def sanitize_csv_cell(value: Any) -> Any:
-    """Neutralize spreadsheet formula injection on string cells while keeping numbers intact."""
-    if not isinstance(value, str):
-        return value
-    stripped = value.lstrip()
-    if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:
-        return "'" + value
-    return value
-
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
@@ -521,11 +508,24 @@ def csi_frames(limit: int = Query(default=30, ge=1, le=120)) -> list[dict[str, A
 @app.post("/api/volumetric/import")
 async def volumetric_import(request: Request, filename: str = Query(default="uploaded.csv", max_length=160)) -> dict[str, Any]:
     content_length = request.headers.get("content-length")
-    if content_length and content_length.isdigit() and int(content_length) > MAX_CSV_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="CSV is larger than the 10 MB limit.")
-    raw = await request.body()
-    if len(raw) > MAX_CSV_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="CSV is larger than the 10 MB limit.")
+    if content_length is not None:
+        try:
+            size = int(content_length)
+            if size < 0:
+                raise ValueError
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length.") from exc
+        if size > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV is larger than the 10 MiB limit.")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV is larger than the 10 MiB limit.")
+        raw.extend(chunk)
+    return await run_in_threadpool(save_volumetric_csv, raw, filename)
+
+
+def save_volumetric_csv(raw: bytearray, filename: str) -> dict[str, Any]:
     try:
         content = raw.decode("utf-8-sig")
         points = parse_volumetric_csv(content)
