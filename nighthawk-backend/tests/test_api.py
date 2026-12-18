@@ -130,6 +130,14 @@ class NightHawkAPITests(unittest.TestCase):
         del_res = self.client.delete(f"/api/wifi/history/{r1['id']}")
         self.assertEqual(del_res.status_code, 200)
 
+    def test_channel_analysis_survives_a_wlan_timeout(self):
+        from subprocess import TimeoutExpired
+        from unittest.mock import patch
+        with patch("main.scan_wifi", side_effect=TimeoutExpired("netsh", 12)):
+            result = self.client.get("/api/network/channels")
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("scan_warning", result.json())
+
     def test_security_headers_and_cross_origin_csrf_guard(self):
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)

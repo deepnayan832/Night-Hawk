@@ -7,9 +7,9 @@ import io
 import json
 import logging
 import platform
+import subprocess
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -22,7 +22,7 @@ from rf import make_grid, idw_value, predict_rssi_dbm, predict_rssi_3d_dbm
 from wifi import scan_wifi, get_interfaces
 from network_intel import get_network_info, discover_local_devices, analyze_channel_congestion
 from csi import collector as csi_collector
-from volumetric import parse_volumetric_csv, safe_source_name
+from volumetric import MAX_CSV_BYTES, parse_volumetric_csv, safe_source_name, sanitize_csv_cell
 from scanplan import build_scan_plan
 
 logger = logging.getLogger("nighthawk")
@@ -61,8 +61,7 @@ async def security_guard_and_headers(request: Request, call_next):
     if request.method in {"POST", "PUT", "DELETE", "PATCH"}:
         origin = request.headers.get("origin")
         if origin:
-            parsed = urlparse(origin)
-            if parsed.hostname not in LOCAL_HOSTS:
+            if origin.rstrip("/") != str(request.base_url).rstrip("/"):
                 return JSONResponse(
                     status_code=403,
                     content={"detail": "Cross-origin write requests are blocked by NightHawk."},
@@ -79,15 +78,6 @@ async def security_guard_and_headers(request: Request, call_next):
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-
-def _csv_safe_cell(value: Any) -> Any:
-    """Neutralize spreadsheet formula injection on string CSV fields."""
-    if not isinstance(value, str):
-        return value
-    if value.startswith(("=", "+", "-", "@", "\t", "\r")) or value.lstrip().startswith(("=", "+", "-", "@")):
-        return f"'{value}"
-    return value
 
 
 class RouterModel(BaseModel):
@@ -188,7 +178,7 @@ def wifi_scan(persist: bool = Query(default=True)) -> dict[str, Any]:
             saved = db.save_wifi_scan(result)
             result["scan_id"] = saved["id"]
         return result
-    except (RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
@@ -196,7 +186,7 @@ def wifi_scan(persist: bool = Query(default=True)) -> dict[str, Any]:
 def network_interfaces() -> list[dict[str, Any]]:
     try:
         return get_interfaces()
-    except (RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
@@ -218,7 +208,7 @@ def network_channels() -> dict[str, Any]:
     try:
         scan_res = scan_wifi()
         networks = scan_res.get("networks", [])
-    except (RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         logger.warning("Wi-Fi scan unavailable for channel analysis: %s", exc)
         scan_warning = str(exc)
         networks = []
@@ -260,15 +250,15 @@ def wifi_history_export_csv() -> Response:
         for net in full_scan.get("networks", []):
             writer.writerow([
                 s["id"],
-                full_scan.get("scanned_at", ""),
-                _csv_safe_cell(net.get("ssid", "")),
-                _csv_safe_cell(net.get("bssid", "")),
+                sanitize_csv_cell(full_scan.get("scanned_at", "")),
+                sanitize_csv_cell(net.get("ssid", "")),
+                sanitize_csv_cell(net.get("bssid", "")),
                 net.get("signal_percent", ""),
                 net.get("rssi_dbm_estimate", ""),
                 net.get("channel", ""),
-                _csv_safe_cell(net.get("band", "")),
-                _csv_safe_cell(net.get("radio_type", "")),
-                _csv_safe_cell(net.get("authentication", "")),
+                sanitize_csv_cell(net.get("band", "")),
+                sanitize_csv_cell(net.get("radio_type", "")),
+                sanitize_csv_cell(net.get("authentication", "")),
                 1 if net.get("is_connected") else 0,
             ])
     return Response(
@@ -466,10 +456,10 @@ def survey_export_csv(session_id: int) -> Response:
     safe_points = [
         {
             **point,
-            "floor_id": _csv_safe_cell(point.get("floor_id", "")),
-            "ssid": _csv_safe_cell(point.get("ssid", "")),
-            "bssid": _csv_safe_cell(point.get("bssid", "")),
-            "measurement_source": _csv_safe_cell(point.get("measurement_source", "")),
+            "floor_id": sanitize_csv_cell(point.get("floor_id", "")),
+            "ssid": sanitize_csv_cell(point.get("ssid", "")),
+            "bssid": sanitize_csv_cell(point.get("bssid", "")),
+            "measurement_source": sanitize_csv_cell(point.get("measurement_source", "")),
         }
         for point in points
     ]

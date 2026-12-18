@@ -78,7 +78,14 @@ async function refreshStats(){
 }
 async function refreshAll(){await boot();if(state.activeSession)await loadPoints(state.activeSession)}
 $("refreshAll").addEventListener("click",refreshAll);
-function signalHtml(n){const p=n.signal_percent??0;return '<span class="signal-track"><i style="width:'+p+'%"></i></span>'+p+'%'}
+function signalHtml(n) {
+  const percent = Math.max(0, Math.min(100, Number(n.signal_percent) || 0));
+  return '<span class="signal-track"><i data-signal="'+percent+'"></i></span>'+percent+'%';
+}
+function sizeMeters(container) {
+  container.querySelectorAll('[data-signal]').forEach(el => { el.style.width = el.dataset.signal + '%'; });
+  container.querySelectorAll('[data-bar-height]').forEach(el => { el.style.height = el.dataset.barHeight + 'px'; });
+}
 async function scanWifi(){
   $("scanButton").disabled=true;$("scanButton").textContent="Scanning…";
   try{
@@ -88,6 +95,7 @@ async function scanWifi(){
     $("scanTime").textContent="Scanned "+new Date(data.scanned_at).toLocaleTimeString();
     $("networkCount").textContent=state.networks.length;
     $("networkRows").innerHTML=state.networks.length?state.networks.map(n=>'<tr><td><strong>'+esc(n.ssid||"(Hidden network)")+'</strong>'+(n.is_connected?' <span class="status-tag">CONNECTED</span>':'')+'</td><td class="muted">'+esc(n.bssid)+'</td><td>'+signalHtml(n)+'<small class="muted"> est. '+(n.rssi_dbm_estimate??"—")+' dBm</small></td><td>'+esc(n.channel??"—")+'</td><td>'+esc(n.band)+'</td><td>'+esc(n.authentication||"—")+'</td></tr>').join(""):'<tr><td colspan="6" class="empty">No access points returned. Check that Wi-Fi is enabled and try again.</td></tr>';
+    sizeMeters($("networkRows"));
     $("wifiDetail").textContent=state.networks.length+" access points visible";$("wifiBadge").textContent="SCANNED";$("wifiDot").className="status-dot green";$("statAps").textContent=state.networks.length;$("statApsNote").textContent="Last scan completed";
     $("networkSelect").innerHTML='<option value="">Choose a detected network</option>'+state.networks.map((n,i)=>'<option value="'+i+'">'+esc(n.ssid||n.bssid)+' · '+(n.rssi_dbm_estimate??"—")+' dBm est.</option>').join("");
     toast("Wi-Fi scan complete: "+state.networks.length+" access points");
@@ -111,15 +119,23 @@ $("deleteSurvey")?.addEventListener("click",async()=>{
   if(!state.activeSession)return;
   if(!confirm("Delete the selected survey session and all of its measurements?"))return;
   try{
-    await api("/api/surveys/"+state.activeSession,{method:"DELETE"});
-    state.sessions=state.sessions.filter(s=>s.id!==state.activeSession);
-    state.activeSession=state.sessions[0]?.id||null;
-    fillSessions();await loadPoints(state.activeSession);toast("Survey session deleted");
+    const deletedId = state.activeSession;
+    await api("/api/surveys/" + deletedId, {method:"DELETE"});
+    state.sessions = state.sessions.filter(s => s.id !== deletedId);
+    if (state.activeSession === deletedId) {
+      state.activeSession = state.sessions[0]?.id ?? null;
+      await loadPoints(state.activeSession);
+    } else {
+      fillSessions();
+    }
+    toast("Survey session deleted");
   }catch(e){toast(e.message,true)}
 });
 $("sessionSelect").addEventListener("change",async e=>{state.activeSession=e.target.value?Number(e.target.value):null;await loadPoints(state.activeSession)});
 async function loadPoints(id){
-  state.points=id?await api("/api/surveys/"+id+"/points"):[];
+  const points = id ? await api("/api/surveys/"+id+"/points") : [];
+  if (id !== state.activeSession) return;
+  state.points = points;
   $("sessionPointCount").innerHTML=state.points.length+' <small>points</small>';
   $("recentPoints").innerHTML=state.points.length?state.points.slice().reverse().slice(0,12).map(p=>'<div class="point-item"><span>('+p.x.toFixed(1)+', '+p.y.toFixed(1)+') m</span><b>'+p.rssi_dbm+' dBm</b></div>').join(""):'<div class="empty">No measurements in this session yet.</div>';
   $("exportCsv").disabled=!id||!state.points.length;$("capturePoint").disabled=!id||!state.selectedPoint;
@@ -410,6 +426,7 @@ async function loadNetworkData() {
     </tr>
   `).join("") : '<tr><td colspan="7" class="empty">No wireless interfaces found.</td></tr>';
 
+  sizeMeters($("interfaceRows"));
   renderDevices(state.devices);
 }
 
@@ -428,7 +445,8 @@ function renderDevices(devs) {
 $("deviceSearch")?.addEventListener("input", (e) => {
   const query = e.target.value.toLowerCase().trim();
   if (!query) {
-    renderDevices(state.devices);
+    sizeMeters($("interfaceRows"));
+  renderDevices(state.devices);
     return;
   }
   const filtered = state.devices.filter(d => d.ip.includes(query) || d.mac.includes(query) || d.vendor.toLowerCase().includes(query));
@@ -455,7 +473,7 @@ async function loadChannelData() {
     return `
       <div class="channel-bar-col">
         ${isRec ? '<span class="channel-star">★ BEST</span>' : ''}
-        <div class="channel-bar ${cls}" style="height:${h}px">
+        <div class="channel-bar ${cls}" data-bar-height="${h}">
           ${s.count > 0 ? `<span class="channel-count">${s.count}</span>` : ''}
         </div>
         <span class="channel-label">Ch ${s.channel}${s.is_standard ? '*' : ''}</span>
@@ -470,13 +488,15 @@ async function loadChannelData() {
     return `
       <div class="channel-bar-col">
         ${isRec ? '<span class="channel-star">★ BEST</span>' : ''}
-        <div class="channel-bar ${isRec ? 'recommended' : (s.count > 0 ? 'active' : '')}" style="height:${h}px">
+        <div class="channel-bar ${isRec ? 'recommended' : (s.count > 0 ? 'active' : '')}" data-bar-height="${h}">
           ${s.count > 0 ? `<span class="channel-count">${s.count}</span>` : ''}
         </div>
         <span class="channel-label">${s.channel}</span>
       </div>
     `;
   }).join("");
+  sizeMeters($("chart2g"));
+  sizeMeters($("chart5g"));
 }
 $("refreshChannelsBtn")?.addEventListener("click", () => loadChannelData().then(() => toast("Spectrum re-analyzed")).catch(e => toast(e.message, true)));
 
@@ -497,7 +517,7 @@ async function loadHistoryData() {
       <td>${s.network_count} access points</td>
       <td>
         <button type="button" class="btn tiny secondary" data-view-scan="${s.id}">Inspect</button>
-        <button type="button" class="btn tiny secondary" style="color:var(--red)" data-delete-scan="${s.id}">Delete</button>
+        <button type="button" class="btn tiny secondary" data-delete-scan="${s.id}">Delete</button>
       </td>
     </tr>
   `).join("") : '<tr><td colspan="6" class="empty">No past Wi-Fi scans recorded yet. Perform a scan in the Wi-Fi Scanner tab to populate history.</td></tr>';
@@ -569,6 +589,7 @@ async function viewScanDetails(id) {
         <td>${esc(n.authentication || "—")}</td>
       </tr>
     `).join("");
+    sizeMeters($("networkRows"));
     toast("Loaded archived scan #" + id);
   } catch (e) {
     toast(e.message, true);

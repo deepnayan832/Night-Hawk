@@ -86,4 +86,4 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     transition: none !important;
   }
 }
-
+button[data-delete-scan] { color: var(--red); }
