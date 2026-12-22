@@ -4,6 +4,12 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+## Website preview
+
+![Map simulated signal terrain and load local 3D tools on demand](docs/workspace.jpg)
+
+Open index.html for the simulated signal terrain and radar. Use the Windows setup guide below for the local dashboard, floor plan, coverage maps and point cloud viewer. The viewer loads the bundled Three.js code only when needed.
+
 ## Local Wi-Fi Intelligence · RF Surveying · 3D Mapping
 
 Live Static Preview: [deepnayan832.github.io/Night-Hawk](https://deepnayan832.github.io/Night-Hawk/)
@@ -30,7 +36,7 @@ flowchart LR
 - **Network Intelligence**: Parses wireless interface hardware metadata, OUI vendor lookups, and channel congestion scores.
 - **Scan Planning & History**: Generates bounded 3D waypoint grids, persists floor-scoped survey sessions in SQLite, and supports scan history exports with `sanitize_csv_cell()` formula-prefix escaping.
 
-- **Interactive 3D Showcase & Themes**: Static GitHub Pages preview with Orbit/Top-Down views, 2.4 GHz vs 5 GHz attenuation toggle, motion pause/resume, WebGL fallback, Dark/Light themes, and strict `script-src 'self'` CSP.
+- **Interactive 3D Showcase & Themes**: Static GitHub Pages preview with Orbit/Top-Down views, 2.4 GHz vs 5 GHz attenuation toggle, motion pause/resume, Canvas 2D projection, Dark/Light themes, and strict `script-src 'self'` CSP.
 - **Multi-Floor Plan & History UI**: Fixes 2D floor-plan coordinate projection (`height_m`), CSP-compliant history row event delegation, and WCAG 2.2 AA ARIA labels/contrast across all 10 application views.
 
 ## Getting Started

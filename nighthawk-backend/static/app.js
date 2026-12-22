@@ -42,7 +42,69 @@ function activateFloor(id,saveCurrent=true){
   $("planDimensions").textContent=floor.width_m+" × "+floor.height_m+" m";
   $("savedLabel").textContent="FLOOR SELECTED";
 }
+const sceneHosts = { floorplan: 'sceneCanvas', coverage: 'coverage3dCanvas', volumetric: 'volumetricScene' };
+let sceneBundle;
+function loadSceneTools() {
+  if (window.NightHawk3D) return Promise.resolve();
+  if (!sceneBundle) {
+    sceneBundle = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/static/three-scene.js';
+      script.onload = resolve;
+      script.onerror = () => {
+        sceneBundle = undefined;
+        script.remove();
+        reject(new Error('3D tools unavailable. Reopen the view to retry.'));
+      };
+      document.head.append(script);
+    });
+  }
+  return sceneBundle;
+}
+
+const menu = $('navToggle');
+function setMenu(open) {
+  menu.setAttribute('aria-expanded', String(open));
+  menu.textContent = open ? 'Close' : 'Menu';
+  $('workspaceNav').classList.toggle('open', open);
+}
+menu.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+    setMenu(false);
+    menu.focus();
+  }
+});
+
 function showView(name){
+  setMenu(false);
+  if (name !== 'csi' && state.csiTimer) {
+    clearInterval(state.csiTimer);
+    state.csiTimer = null;
+  }
+  for (const [view, host] of Object.entries(sceneHosts)) {
+    if (name === view) continue;
+    if (view === 'floorplan') {
+      document.querySelectorAll('[data-cam]').forEach(button => {
+        button.classList.toggle('active', button.dataset.cam === 'perspective');
+      });
+    }
+    window.NightHawk3D?.disposeScene(host);
+    const toggle = document.querySelector('[data-pause-scene="' + host + '"]');
+    if (toggle) {
+      toggle.setAttribute('aria-pressed','false');
+      toggle.textContent = 'Pause';
+    }
+  }
+  if (sceneHosts[name] && !window.NightHawk3D) {
+    loadSceneTools().then(() => {
+      if (!$('view-' + name).classList.contains('active')) return;
+      if (name === 'floorplan') drawScene();
+      if (name === 'coverage') drawCoverage3D();
+      if (name === 'volumetric') window.NightHawk3D.renderVolumetricCloud('volumetricScene',state.volumetricPoints);
+    }).catch(error => toast(error.message,true));
+  }
+  window.scrollTo(0,0);
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
   document.querySelectorAll(".nav-item").forEach(v=>v.classList.toggle("active",v.dataset.view===name));
   $("pageTitle").textContent=titles[name]||name;
@@ -245,7 +307,7 @@ function handlePlanClick(canvas,e,mode){
 $("surveyCanvas").addEventListener("click",e=>handlePlanClick($("surveyCanvas"),e,"survey"));
 $("planCanvas").addEventListener("click",e=>handlePlanClick($("planCanvas"),e,state.mode));
 function drawScene(){
-  if(!state.project||!window.NightHawk3D)return;
+  if(!$("view-floorplan").classList.contains("active")||!state.project||!window.NightHawk3D)return;
   const p={...state.project,active_floor_id:state.activeFloorId,router:state.project.router_floor_id===state.activeFloorId?state.project.router:null};
   const points=state.points.filter(point=>point.floor_id===state.activeFloorId);
   window.NightHawk3D.renderHomeScene("sceneCanvas",p,points,Number($("orbit").value||0));
@@ -280,7 +342,7 @@ function drawHeat(){
 }
 
 function drawCoverage3D(){
-  if(!state.coverage||!state.project||!window.NightHawk3D)return;
+  if(!$("view-coverage").classList.contains("active")||!state.coverage||!state.project||!window.NightHawk3D)return;
   const p={...state.project,router:state.project.router_floor_id===state.activeFloorId?state.project.router:null};
   window.NightHawk3D.renderCoverageSurface("coverage3dCanvas",state.coverage,p,Number($("coverageOrbit").value||0));
 }
@@ -313,7 +375,7 @@ async function refreshCsiStatus(){
 }
 function startCsiPolling(){
   if(state.csiTimer)return;
-  state.csiTimer=setInterval(()=>{if($("view-csi")?.classList.contains("active"))refreshCsiStatus().catch(e=>console.warn(e))},800);
+  state.csiTimer=setInterval(()=>{if(!document.hidden&&$("view-csi")?.classList.contains("active"))refreshCsiStatus().catch(e=>console.warn(e))},800);
 }
 $("refreshCsiPorts").addEventListener("click",()=>refreshCsiPorts().then(()=>toast("Serial ports refreshed")).catch(e=>toast(e.message,true)));
 $("connectCsi").addEventListener("click",async()=>{
@@ -331,9 +393,9 @@ async function loadVolumetric(){
   const data=await api("/api/volumetric/points");state.volumetricPoints=data.points||[];
   $("volumeCount").textContent=data.point_count;
   $("volumeSource").textContent=data.points.length?data.points[0].source_name:"No dataset imported";
-  if(data.points.length){const values=data.points.map(p=>p.rssi_dbm);$("volumeRange").textContent=Math.min(...values).toFixed(1)+" to "+Math.max(...values).toFixed(1)}
+  if(data.points.length){const values=data.points.map(p=>p.rssi_dbm);$("volumeRange").textContent=values.reduce((a,b)=>Math.min(a,b)).toFixed(1)+" to "+values.reduce((a,b)=>Math.max(a,b)).toFixed(1)}
   else $("volumeRange").textContent="—";
-  window.NightHawk3D?.renderVolumetricCloud("volumetricScene",state.volumetricPoints);
+  if($("view-volumetric").classList.contains("active")) window.NightHawk3D?.renderVolumetricCloud("volumetricScene",state.volumetricPoints);
 }
 $("importVolumetric").addEventListener("click",async()=>{
   const file=$("volumetricFile").files?.[0];if(!file){toast("Choose a CSV file first",true);return}
