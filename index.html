@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#081520">
+  <meta name="theme-color" content="#080c08">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'">
   <meta name="description" content="Explore a simulated Wi-Fi coverage map and set up NightHawk for local surveys, floor plans and 3D signal maps on Windows.">
@@ -23,7 +23,8 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="wrap">
   <a class="brand" href="#top"><img src="./favicon.svg" width="36" height="36" alt="">NightHawk</a>
-  <nav aria-label="Page">
+  <button id="menu" aria-controls="sections" aria-expanded="false" hidden>Menu</button>
+  <nav id="sections" aria-label="Page">
     <a href="#signal-preview">3D map</a>
     <a href="#radar">Radar</a>
     <a href="#spectrum">Spectrum</a>
@@ -35,17 +36,17 @@
 <main class="wrap" id="main-content" tabindex="-1">
   <section class="hero">
     <div class="intro">
-      <h1>Map the Wi-Fi in every room.</h1>
-      <p>Mark readings on your floor plan, find weak spots and compare them with a 3D estimate. NightHawk saves your surveys locally on Windows.</p>
+      <h1>Map your<br>Wi-Fi <span>signal.</span></h1>
+      <p>Find weak spots room by room. Plot readings on your floor plan and compare them with a 3D model, stored on your Windows PC.</p>
       <div class="actions">
         <a class="primary" href="#quickstart">Set up on Windows</a>
-        <a href="#features">Explore features</a>
+        <a href="#radar">View radar</a>
       </div>
     </div>
 
     <section class="instrument" id="signal-preview" aria-labelledby="surface-title">
       <div class="label">
-        <h2 id="surface-title">Signal surface</h2>
+        <h2 id="surface-title">Signal terrain</h2>
         <span class="example">Simulation</span>
       </div>
       <div class="plot">
@@ -67,7 +68,7 @@
   </section>
 
   <section id="features">
-    <h2>Read a survey</h2>
+    <h2>Read the signal</h2>
     <p>The examples below use simulated data. Only the installed app can read your Wi-Fi adapter.</p>
     <div class="compare">
       <section id="radar">
@@ -106,7 +107,7 @@
 
   <section id="quickstart">
     <h2>Set up on Windows</h2>
-    <p>Use PowerShell on Windows 10 or 11 with Git, Python 3.10+ and Node.js 20+ installed. Review the scripts before running them.</p>
+    <p>Use PowerShell on Windows 10 or 11 with Git, Python 3.11+ and Node.js 20+ installed. Review the scripts before running them.</p>
     <ol>
       <li>
         <h3>Clone the repository</h3>

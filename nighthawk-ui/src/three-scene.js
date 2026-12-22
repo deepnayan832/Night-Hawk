@@ -34,24 +34,26 @@ function getInstance(elementId) {
     instance = null;
   }
   if (instance) return instance;
+  const compact = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 2;
+  const density = () => Math.min(window.devicePixelRatio || 1, compact ? 1 : 1.5);
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ antialias: !compact, alpha: false, powerPreference: "low-power" });
   } catch (error) {
     host.innerHTML = '<div class="webgl-fallback">WebGL is unavailable in this browser or graphics driver. Update the browser/GPU driver and enable hardware acceleration.</div>';
     console.warn("NightHawk WebGL renderer unavailable", error);
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(density());
   renderer.setSize(Math.max(host.clientWidth, 320), Math.max(host.clientHeight, 260), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.innerHTML = "";
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0a1321");
+  scene.background = new THREE.Color("#0c140b");
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
   camera.position.set(13, 12, 15);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -65,7 +67,7 @@ function getInstance(elementId) {
   key.position.set(8, 16, 10);
   key.castShadow = true;
   scene.add(key);
-  const grid = new THREE.GridHelper(40, 40, 0x35546b, 0x1d3144);
+  const grid = new THREE.GridHelper(40, 40, 0x72865c, 0x283b22);
   grid.position.y = -0.015;
   scene.add(grid);
   const root = new THREE.Group();
@@ -107,8 +109,9 @@ function getInstance(elementId) {
     }
   }
   function requestRender(frames = 2) {
+    if (!isVisible || document.hidden) return;
     renderNow();
-    if (!isVisible || document.hidden || isPaused || reducedMotion.matches) {
+    if (isPaused || reducedMotion.matches) {
       stopLoop();
       return;
     }
@@ -120,7 +123,7 @@ function getInstance(elementId) {
   function resize() {
     const width = Math.max(host.clientWidth, 320);
     const height = Math.max(host.clientHeight, 260);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(density());
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -201,12 +204,14 @@ function getInstance(elementId) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       host.removeEventListener("keydown", onHostKeyDown);
       controls.dispose();
-      root.traverse(obj => {
+      key.shadow.dispose();
+      scene.traverse(obj => {
         obj.geometry?.dispose?.();
         if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
         else obj.material?.dispose?.();
       });
       renderer.dispose();
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     }
   };
@@ -230,7 +235,7 @@ function addRouter(root, x, z, y = 0.2) {
   const marker = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(0.72, 0.18, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x66e2df, metalness: 0.35, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0xc3fb66, metalness: 0.35, roughness: 0.3 })
   );
   body.position.y = y;
   body.castShadow = true;
@@ -256,12 +261,12 @@ export function renderHomeScene(elementId, project, surveyPoints = [], angleDegr
   const ox = -width / 2, oz = -depth / 2;
   const floor = new THREE.Mesh(
     new THREE.BoxGeometry(width, 0.12, depth),
-    new THREE.MeshStandardMaterial({ color: 0x14283a, roughness: 0.88 })
+    new THREE.MeshStandardMaterial({ color: 0x1f301e, roughness: 0.88 })
   );
   floor.position.set(0, -0.06, 0);
   floor.receiveShadow = true;
   root.add(floor);
-  const grid = new THREE.GridHelper(Math.max(width, depth), Math.max(2, Math.ceil(Math.max(width, depth))), 0x537087, 0x284157);
+  const grid = new THREE.GridHelper(Math.max(width, depth), Math.max(2, Math.ceil(Math.max(width, depth))), 0x81a551, 0x39512d);
   grid.position.y = 0.005;
   root.add(grid);
 

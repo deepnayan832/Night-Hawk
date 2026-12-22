@@ -13,7 +13,7 @@
       themeBtn.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = isLight ? '#f4f8fc' : '#081520';
+    if (meta) meta.content = isLight ? '#f4f8fc' : '#080c08';
   }
   let initialTheme = 'dark';
   try {
@@ -27,6 +27,23 @@
       applyTheme(next);
     });
   }
+
+  const menu = document.getElementById('menu');
+  const sections = document.getElementById('sections');
+  menu.hidden = false;
+  function setMenu(open) {
+    menu.setAttribute('aria-expanded', String(open));
+    menu.textContent = open ? 'Close' : 'Menu';
+    sections.classList.toggle('open', open);
+  }
+  menu.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
+  sections.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+      setMenu(false);
+      menu.focus();
+    }
+  });
 
   const status = document.getElementById('copy-status');
   document.querySelectorAll('[data-copy]').forEach(button => {
@@ -75,16 +92,16 @@
       ctx.clearRect(0, 0, size, size);
       ctx.beginPath();
       ctx.arc(center, center, radius, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(7, 14, 26, 0.9)';
+      ctx.fillStyle = 'rgba(9, 16, 9, 0.9)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
+      ctx.strokeStyle = 'rgba(184, 244, 80, 0.25)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
       for (var r = 0.25; r <= 1.0; r += 0.25) {
         ctx.beginPath();
         ctx.arc(center, center, radius * r, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.12)';
+        ctx.strokeStyle = 'rgba(184, 244, 80, 0.12)';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -94,13 +111,13 @@
       ctx.lineTo(center + radius, center);
       ctx.moveTo(center, center - radius);
       ctx.lineTo(center, center + radius);
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.1)';
+      ctx.strokeStyle = 'rgba(184, 244, 80, 0.1)';
       ctx.stroke();
 
       var sweepGrad = ctx.createConicGradient(angle, center, center);
-      sweepGrad.addColorStop(0, 'rgba(0, 240, 255, 0.45)');
-      sweepGrad.addColorStop(0.12, 'rgba(0, 240, 255, 0.0)');
-      sweepGrad.addColorStop(1, 'rgba(0, 240, 255, 0.0)');
+      sweepGrad.addColorStop(0, 'rgba(184, 244, 80, 0.45)');
+      sweepGrad.addColorStop(0.12, 'rgba(184, 244, 80, 0.0)');
+      sweepGrad.addColorStop(1, 'rgba(184, 244, 80, 0.0)');
 
       ctx.save();
       ctx.beginPath();
@@ -277,11 +294,31 @@
 
       var floor = [points[0][0], points[0][segments], points[segments][segments], points[segments][0]];
       trace(floor.map(function (point) { return project(point, -0.38); }));
-      ctx.fillStyle = '#102039';
-      ctx.strokeStyle = '#315372';
+      ctx.fillStyle = '#101c11';
+      ctx.strokeStyle = '#567e38';
       ctx.lineWidth = Math.max(1, scale / 110);
       ctx.fill();
       ctx.stroke();
+
+      // Radial grid on the same projected plane as the signal terrain.
+      const base = -0.38;
+      ctx.lineWidth = Math.max(.7, scale / 215);
+      ctx.strokeStyle = 'rgba(165,224,95,.36)';
+      for (let ring = 1; ring <= 5; ring++) {
+        const corners = [];
+        for (let step = 0; step < 96; step++) {
+          const angle = step * Math.PI / 48;
+          corners.push(project({ x: 1.38 * ring/5 * Math.cos(angle), y: 1.38 * ring/5 * Math.sin(angle) }, base));
+        }
+        trace(corners);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 48; i++) {
+        const angle = i * Math.PI / 24;
+        const tick = distance => project({x: distance * Math.cos(angle), y: distance * Math.sin(angle)}, base);
+        trace([tick(i % 6 ? 1.34 : 1.22), tick(1.4)]);
+        ctx.stroke();
+      }
 
       var projected = points.map(function (row) {
         return row.map(function (point) {
@@ -300,12 +337,38 @@
       }
       tiles.sort(function (a, b) { return a.depth - b.depth; });
       ctx.lineWidth = Math.max(0.7, scale / 170);
-      ctx.strokeStyle = 'rgba(179, 242, 245, 0.3)';
+      ctx.strokeStyle = 'rgba(193, 255, 101, 0.54)';
       for (var t = 0; t < tiles.length; t++) {
         var tile = tiles[t];
         trace(tile.corners);
-        ctx.fillStyle = 'hsl(' + (229 - tile.strength * 70) + ' 68% ' + (36 + tile.strength * 34) + '%)';
+        ctx.fillStyle = 'hsl(' + (146 - tile.strength * 75) + ' 68% ' + (10 + tile.strength * 51) + '%)';
         ctx.fill();
+        ctx.stroke();
+      }
+
+      // A translucent sweep and two source beacons stay attached to the model.
+      const center = project({x: 0, y: 0}, -.2);
+      const sweep = [center];
+      for (let i = 0; i <= 20; i++) {
+        const a = yaw * 5 - .6 + i * .03;
+        sweep.push(project({x: 1.34 * Math.cos(a), y: 1.34 * Math.sin(a)}, -.2));
+      }
+      trace(sweep);
+      ctx.fillStyle = 'rgba(206,255,114,.12)';
+      ctx.fill();
+      trace([center, sweep[sweep.length - 1]]);
+      ctx.strokeStyle = '#dcff89';
+      ctx.stroke();
+      const sources = [{x:-.43, y:.29, peak:.92}];
+      if (secondSource.checked) sources.push({x:.47, y:-.35, peak:.72});
+      for (const source of sources) {
+        const pin = project(source, source.peak * (fiveGhzMode ? .86 : 1) * 1.03 - .26);
+        ctx.beginPath();
+        ctx.arc(pin.x, pin.y, scale * .029, 0, Math.PI*2);
+        ctx.fillStyle = '#f6ffe3';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pin.x, pin.y, scale * .061, 0, Math.PI*2);
         ctx.stroke();
       }
     }
@@ -315,7 +378,7 @@
     }
 
     function resize() {
-      var density = Math.min(window.devicePixelRatio || 1, 2);
+      var density = Math.min(window.devicePixelRatio || 1, segments < 24 ? 1.15 : 1.5);
       canvas.width = Math.round((canvas.clientWidth || 320) * density);
       canvas.height = Math.round((canvas.clientHeight || 220) * density);
       queueDraw();
@@ -400,6 +463,10 @@
     function ambientStep(ts) {
       ambientId = null;
       if (surfacePaused || !surfaceVisible || document.hidden || reducedMotion.matches || pointerId) return;
+      if (ambientLast !== null && ts - ambientLast < (segments < 24 ? 32 : 22)) {
+        ambientId = requestAnimationFrame(ambientStep);
+        return;
+      }
       if (ambientLast !== null) {
         const dt = Math.min(0.05, Math.max(0, (ts - ambientLast) / 1000));
         yaw += dt * 0.14;
