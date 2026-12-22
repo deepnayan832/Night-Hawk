@@ -5,6 +5,8 @@ import csv
 import io
 import json
 import platform
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -25,10 +27,17 @@ from scanplan import build_scan_plan
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    db.init_db()
+    yield
+
+
 app = FastAPI(
     title="NightHawk Local API",
     version="1.1.0",
     description="Local-first Wi-Fi survey, floor-plan and RF analysis service.",
+    lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -109,11 +118,6 @@ class CSIStartModel(BaseModel):
     port: str = Field(min_length=1, max_length=128)
     baud: int = Field(default=921600)
     csi_column: int = Field(default=25, ge=1, le=80)
-
-
-@app.on_event("startup")
-def startup() -> None:
-    db.init_db()
 
 
 @app.get("/", include_in_schema=False)
