@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080d18">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Local-first Wi-Fi scanner, floor plan editor, 3D coverage estimator, CSI monitor, and volumetric RSSI analyzer.">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <title>NightHawk — Local Wi-Fi Intelligence</title>
   <link rel="stylesheet" href="/static/style.css">
@@ -135,7 +137,7 @@
             <p>Safe local subnet device inventory via standard Windows ARP inspection.</p>
           </div>
           <div class="table-actions">
-            <input type="text" id="deviceSearch" placeholder="Filter devices…" class="search-input">
+            <input type="text" id="deviceSearch" placeholder="Filter devices…" aria-label="Filter discovered local devices" class="search-input">
           </div>
         </div>
         <div class="table-wrap">
@@ -249,7 +251,7 @@
               <h3 id="diffTitle">Scan Comparison Delta</h3>
               <p id="diffSubtitle">Comparing baseline with target scan.</p>
             </div>
-            <button class="icon-btn" id="closeDiffBtn">✕</button>
+            <button class="icon-btn" id="closeDiffBtn" type="button" aria-label="Close scan comparison drawer">✕</button>
           </div>
           <div class="diff-summary-grid">
             <div><span>PERSISTENT NETWORKS</span><strong id="diffCommon">0</strong></div>
@@ -290,7 +292,7 @@
           <table>
             <thead>
               <tr>
-                <th width="40"><input type="checkbox" id="selectAllHistory"></th>
+                <th width="40"><input type="checkbox" id="selectAllHistory" aria-label="Select all archived scans"></th>
                 <th>SCAN ID</th>
                 <th>TIMESTAMP</th>
                 <th>CONNECTED ACCESS POINT</th>
@@ -319,7 +321,7 @@
         <div class="panel editor-panel"><div class="panel-head"><div><h3>Plan settings</h3><p>All dimensions are in metres.</p></div><span class="saved-label" id="savedLabel">LOCAL PROJECT</span></div>
           <div class="floor-toolbar"><label>Active floor<select id="activeFloor"></select></label><button class="btn secondary" id="addFloor">＋ Add floor</button></div>
           <div class="form-grid"><label>Project name<input id="projectName" maxlength="80"></label><label>Width (m)<input type="number" id="planWidth" min="2" max="100" step=".5"></label><label>Height (m)<input type="number" id="planHeight" min="2" max="100" step=".5"></label><label>Wall height (m)<input type="number" id="wallHeight" min="1" max="10" step=".1"></label><label>Frequency<select id="frequency"><option value="2400">2.4 GHz</option><option value="5000">5 GHz</option><option value="6000">6 GHz</option></select></label><label>Transmit power (dBm)<input type="number" id="txPower" min="0" max="30" step="1"></label><label>Router X (m)<input type="number" id="routerX" min="0" step=".1"></label><label>Router Y (m)<input type="number" id="routerY" min="0" step=".1"></label></div>
-          <div class="divider"></div><div class="tool-head"><h3>Plan tools</h3><select id="planMode"><option value="select">Select / inspect</option><option value="wall">Draw wall</option><option value="router">Place router</option></select></div>
+          <div class="divider"></div><div class="tool-head"><h3>Plan tools</h3><select id="planMode" aria-label="Floor plan editing mode"><option value="select">Select / inspect</option><option value="wall">Draw wall</option><option value="router">Place router</option></select></div>
           <label>Wall material<select id="wallMaterial"><option value="drywall">Drywall</option><option value="wood">Wood</option><option value="glass">Glass</option><option value="brick">Brick</option><option value="concrete">Concrete</option><option value="metal">Metal</option></select></label>
           <p class="help" id="toolHelp">Choose Draw wall, then click two points on the plan.</p>
           <button class="btn secondary full" id="optimizeRouter">✦ Find better router position</button><p class="help" id="optimizerResult">Uses the simplified RF model to rank candidate locations.</p>
@@ -341,16 +343,16 @@
           </div>
           <label class="orbit-label">Rotate <input id="orbit" type="range" min="-60" max="60" value="0"></label>
         </div>
-        <div class="canvas-wrap scene-wrap"><div id="sceneCanvas" class="three-host" tabindex="0" aria-label="Interactive 3D floor plan. Drag or use arrow keys to orbit, plus or minus to zoom, R to reset."></div></div>
+        <div class="canvas-wrap scene-wrap"><div id="sceneCanvas" class="three-host" role="region" tabindex="0" aria-label="Interactive 3D floor plan. Drag or use arrow keys to orbit, plus or minus to zoom, R to reset."></div></div>
       </div>
     </section>
 
     <section class="view" id="view-coverage">
-      <div class="view-intro"><div><div class="eyebrow">RF VISUALIZATION</div><h2>Wireless coverage maps</h2><p>Compare interpolated survey measurements with a theoretical indoor RF model.</p></div><div class="coverage-actions"><select id="coverageSession"><option value="">Choose survey</option></select><button class="btn secondary" id="loadMeasured">Measured map</button><button class="btn primary" id="loadPredicted">Model map</button></div></div>
+      <div class="view-intro"><div><div class="eyebrow">RF VISUALIZATION</div><h2>Wireless coverage maps</h2><p>Compare interpolated survey measurements with a theoretical indoor RF model.</p></div><div class="coverage-actions"><select id="coverageSession" aria-label="Survey session for coverage map"><option value="">Choose survey</option></select><button class="btn secondary" id="loadMeasured" type="button">Measured map</button><button class="btn primary" id="loadPredicted" type="button">Model map</button></div></div>
       <div class="map-legend"><span><i class="legend strong"></i> Strong ≥ -55 dBm</span><span><i class="legend medium"></i> Medium -56 to -70</span><span><i class="legend weak"></i> Weak -71 to -85</span><span><i class="legend dead"></i> Very weak below -85</span></div>
       <div class="panel"><div class="panel-head"><div><h3 id="coverageTitle">Theoretical coverage model</h3><p id="coverageSubtitle">Select a map type to calculate a coverage surface.</p></div><span class="status-tag" id="coverageType">NOT LOADED</span></div><div class="canvas-wrap heat-wrap"><canvas id="heatCanvas"></canvas></div><div class="canvas-foot"><span id="coverageRange">No data</span><span id="coverageCount">—</span></div></div>
       <div class="notice"><b>Interpretation</b><p>Measured map = IDW interpolation between saved survey points. Model map = free-space path loss plus per-wall material attenuation. The model does not include detailed antenna patterns, furniture, neighboring interference or calibrated material measurements.</p></div>
-      <div class="panel scene-panel"><div class="panel-head"><div><h3>3D RF coverage surface</h3><p>Signal strength is mapped to elevation; drag the angle slider to rotate the projected surface.</p></div><div class="cam-modes"><button class="btn tiny secondary" type="button" data-pause-scene="coverage3dCanvas" aria-pressed="false">Pause</button><label class="orbit-label">Rotate <input id="coverageOrbit" type="range" min="-60" max="60" value="0"></label></div></div><div class="canvas-wrap scene-wrap"><div id="coverage3dCanvas" class="three-host" tabindex="0" aria-label="Interactive 3D RF coverage surface. Drag or use arrow keys to orbit, R to reset."></div></div><div class="canvas-foot"><span>Higher surface = stronger signal</span><span>Three.js WebGL surface · orbit controls</span></div></div>
+      <div class="panel scene-panel"><div class="panel-head"><div><h3>3D RF coverage surface</h3><p>Signal strength is mapped to elevation; drag the angle slider to rotate the projected surface.</p></div><div class="cam-modes"><button class="btn tiny secondary" type="button" data-pause-scene="coverage3dCanvas" aria-pressed="false">Pause</button><label class="orbit-label">Rotate <input id="coverageOrbit" type="range" min="-60" max="60" value="0"></label></div></div><div class="canvas-wrap scene-wrap"><div id="coverage3dCanvas" class="three-host" role="region" tabindex="0" aria-label="Interactive 3D RF coverage surface. Drag or use arrow keys to orbit, R to reset."></div></div><div class="canvas-foot"><span>Higher surface = stronger signal</span><span>Three.js WebGL surface · orbit controls</span></div></div>
     </section>
     <section class="view" id="view-csi">
       <div class="view-intro"><div><div class="eyebrow">TIER 2 · OPTIONAL ESP32 HARDWARE</div><h2>Channel State Information</h2><p>Connect an ESP32 flashed with compatible ESP32-CSI-Tool firmware and inspect live CSI amplitude and channel variation.</p></div><button class="btn secondary" id="refreshCsiPorts">↻ Refresh ports</button></div>
@@ -365,7 +367,7 @@
       <div class="toolbar"><label>CSV dataset<input type="file" id="volumetricFile" accept=".csv,text/csv"></label><button class="btn primary" id="importVolumetric">Import point cloud</button><button class="btn secondary" id="reloadVolumetric">Reload saved data</button></div>
       <div class="toolbar"><label>Width (m)<input type="number" id="scanWidth" min=".1" max="100" step=".1" value="10"></label><label>Depth (m)<input type="number" id="scanDepth" min=".1" max="100" step=".1" value="8"></label><label>Height (m)<input type="number" id="scanHeight" min=".1" max="100" step=".1" value="2.4"></label><label>Step (m)<input type="number" id="scanStep" min=".02" max="5" step=".05" value=".25"></label><button class="btn secondary" id="downloadScanPlan">↓ Download waypoint plan</button></div>
       <div class="scanner-summary"><div><span>POINTS IN DATASET</span><strong id="volumeCount">0</strong><small id="volumeSource">No dataset imported</small></div><div><span>RSSI RANGE</span><strong id="volumeRange">—</strong><small>Imported values in dBm</small></div></div>
-      <div class="panel"><div class="panel-head"><div><h3>3D spatial RSSI point cloud</h3><p>Drag or use arrow keys to orbit · +/- to zoom · R to reset.</p></div><div class="cam-modes"><button class="btn tiny secondary" type="button" data-pause-scene="volumetricScene" aria-pressed="false">Pause</button><span class="status-tag">REAL CSV DATA</span></div></div><div class="canvas-wrap"><div id="volumetricScene" class="three-host" tabindex="0" aria-label="Interactive 3D volumetric RSSI point cloud. Drag or use arrow keys to orbit."></div></div></div>
+      <div class="panel"><div class="panel-head"><div><h3>3D spatial RSSI point cloud</h3><p>Drag or use arrow keys to orbit · +/- to zoom · R to reset.</p></div><div class="cam-modes"><button class="btn tiny secondary" type="button" data-pause-scene="volumetricScene" aria-pressed="false">Pause</button><span class="status-tag">REAL CSV DATA</span></div></div><div class="canvas-wrap"><div id="volumetricScene" class="three-host" role="region" tabindex="0" aria-label="Interactive 3D volumetric RSSI point cloud. Drag or use arrow keys to orbit."></div></div></div>
       <div class="notice warning-notice"><b>Physical motorized scanner</b><p>This viewer imports already-recorded x,y,z,RSSI data. The motor controller, gantry movement protocol, homing sequence and emergency-stop circuit are hardware-specific and are not controlled by this release. Do not connect or move a motorized rig using a guessed controller protocol.</p></div>
     </section>
     <footer><span> NIGHTHAWK <i>LOCAL-FIRST WI-FI INTELLIGENCE</i></span><span id="dataLocation">Data stays on this PC · SQLite</span></footer>

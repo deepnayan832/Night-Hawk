@@ -49,9 +49,9 @@ function showView(name){
   if(name==="network")loadNetworkData().catch(e=>toast(e.message,true));
   if(name==="channels")loadChannelData().catch(e=>toast(e.message,true));
   if(name==="history")loadHistoryData().catch(e=>toast(e.message,true));
-  if(name==="survey")drawPlan($("surveyCanvas"),true);
-  if(name==="floorplan")drawAllPlans();
-  if(name==="coverage"&&state.coverage){drawHeat();drawCoverage3D();}
+  if(name==="survey")requestAnimationFrame(()=>drawPlan($("surveyCanvas"),true));
+  if(name==="floorplan")requestAnimationFrame(()=>drawAllPlans());
+  if(name==="coverage"&&state.coverage)requestAnimationFrame(()=>{drawHeat();drawCoverage3D();});
   if(name==="csi"){refreshCsiPorts().catch(e=>toast(e.message,true));refreshCsiStatus().catch(()=>{});startCsiPolling()}
   if(name==="volumetric")loadVolumetric().catch(e=>toast(e.message,true));
   if(name==="overview")refreshStats()
@@ -199,23 +199,24 @@ function canvasMetrics(canvas,width,height){
   const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
   const w=Math.max(1,Math.floor(rect.width*dpr)),h=Math.max(1,Math.floor(rect.height*dpr));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+  const ctx=canvas.getContext("2d");if(!ctx)return null;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   return {ctx,w:rect.width,h:rect.height};
 }
 function worldToCanvas(x,y,canvas){
   const p=state.project;const rect=canvas.getBoundingClientRect();const pad=26;
   const scale=Math.min((rect.width-pad*2)/p.width_m,(rect.height-pad*2)/p.height_m);
-  return {x:(rect.width-p.width_m*scale)/2+x*scale,y:(rect.height+p.height*scale)/2-y*scale,scale};
+  return {x:(rect.width-p.width_m*scale)/2+x*scale,y:(rect.height+p.height_m*scale)/2-y*scale,scale};
 }
 function canvasToWorld(px,py,canvas){
   const p=state.project;const rect=canvas.getBoundingClientRect();const pad=26;
   const scale=Math.min((rect.width-pad*2)/p.width_m,(rect.height-pad*2)/p.height_m);
   const x=(px-(rect.width-p.width_m*scale)/2)/scale;
-  const y=(rect.height-(py-(rect.height-p.height*scale)/2))/scale;
+  const y=(rect.height-(py-(rect.height-p.height_m*scale)/2))/scale;
   return {x:Number(x.toFixed(2)),y:Number(y.toFixed(2))};
 }
 function drawPlan(canvas,showPoints=false){
-  if(!canvas||!state.project)return;const {ctx,w,h}=canvasMetrics(canvas);const p=state.project;
+  if(!canvas||!state.project)return;const metrics=canvasMetrics(canvas);if(!metrics)return;const {ctx,w,h}=metrics;const p=state.project;
   ctx.clearRect(0,0,w,h);ctx.fillStyle="#0a1321";ctx.fillRect(0,0,w,h);
   const o=worldToCanvas(0,0,canvas),scale=o.scale,left=o.x,top=o.y-p.height_m*scale;
   ctx.fillStyle="#102337";ctx.fillRect(left,top,p.width_m*scale,p.height_m*scale);
@@ -269,7 +270,7 @@ $("loadMeasured").addEventListener("click",()=>loadCoverage("measured"));
 $("loadPredicted").addEventListener("click",()=>loadCoverage("predicted"));
 function drawHeat(){
   const canvas=$("heatCanvas"),d=state.coverage;if(!canvas||!d)return;
-  const {ctx,w,h}=canvasMetrics(canvas);ctx.clearRect(0,0,w,h);ctx.fillStyle="#0a1321";ctx.fillRect(0,0,w,h);
+  const metrics=canvasMetrics(canvas);if(!metrics)return;const {ctx,w,h}=metrics;ctx.clearRect(0,0,w,h);ctx.fillStyle="#0a1321";ctx.fillRect(0,0,w,h);
   const pad=24,scale=Math.min((w-pad*2)/d.width_m,(h-pad*2)/d.height_m),dw=d.width_m*scale,dh=d.height_m*scale,left=(w-dw)/2,top=(h-dh)/2;
   const rows=d.values,n=rows.length,cellW=dw/n+1,cellH=dh/n+1;
   for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++){const v=rows[iy][ix];if(v==null)continue;ctx.globalAlpha=.82;ctx.fillStyle=dbmColor(v);ctx.fillRect(left+ix*dw/n,top+dh-(iy+1)*dh/n,cellW,cellH)}
@@ -292,7 +293,7 @@ async function refreshCsiPorts(){
 }
 function drawCsiChart(values){
   const canvas=$("csiCanvas");if(!canvas)return;
-  const {ctx,w,h}=canvasMetrics(canvas);ctx.clearRect(0,0,w,h);ctx.fillStyle="#0a1321";ctx.fillRect(0,0,w,h);
+  const metrics=canvasMetrics(canvas);if(!metrics)return;const {ctx,w,h}=metrics;ctx.clearRect(0,0,w,h);ctx.fillStyle="#0a1321";ctx.fillRect(0,0,w,h);
   if(!values?.length){ctx.fillStyle="#7489a2";ctx.font="12px Consolas";ctx.fillText("Waiting for a valid CSI_DATA serial frame…",18,30);return}
   const max=Math.max(1,...values),gap=3,barW=Math.max(2,(w-36)/values.length-gap);
   ctx.strokeStyle="#22364b";ctx.lineWidth=1;
@@ -471,17 +472,24 @@ async function loadHistoryData() {
   $("historyPill").textContent = state.history.length + " ARCHIVED SCANS";
   $("historyRows").innerHTML = state.history.length ? state.history.map(s => `
     <tr>
-      <td><input type="checkbox" class="history-check" data-id="${s.id}"></td>
+      <td><input type="checkbox" class="history-check" data-id="${s.id}" aria-label="Select scan #${s.id}"></td>
       <td><strong>#${s.id}</strong></td>
       <td>${new Date(s.scanned_at).toLocaleString()}</td>
       <td><strong>${esc(s.connected_ssid || "Not connected")}</strong> <small class="muted">${esc(s.connected_bssid)}</small></td>
       <td>${s.network_count} access points</td>
       <td>
-        <button class="btn tiny secondary" onclick="viewScanDetails(${s.id})">Inspect</button>
-        <button class="btn tiny secondary" style="color:var(--red)" onclick="deleteScanRecord(${s.id})">Delete</button>
+        <button class="btn tiny secondary" type="button" data-view-scan="${s.id}">Inspect</button>
+        <button class="btn tiny secondary danger-btn" type="button" data-delete-scan="${s.id}">Delete</button>
       </td>
     </tr>
   `).join("") : '<tr><td colspan="6" class="empty">No past Wi-Fi scans recorded yet. Perform a scan in the Wi-Fi Scanner tab to populate history.</td></tr>';
+
+  document.querySelectorAll("[data-view-scan]").forEach(btn => {
+    btn.addEventListener("click", () => window.viewScanDetails(Number(btn.dataset.viewScan)));
+  });
+  document.querySelectorAll("[data-delete-scan]").forEach(btn => {
+    btn.addEventListener("click", () => window.deleteScanRecord(Number(btn.dataset.deleteScan)));
+  });
 
   document.querySelectorAll(".history-check").forEach(cb => {
     cb.addEventListener("change", (e) => {

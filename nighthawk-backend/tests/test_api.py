@@ -187,6 +187,21 @@ class NightHawkAPITests(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 413)
 
+    def test_frontend_static_accessibility_and_floor_coordinate_math(self):
+        static_dir = Path(__file__).resolve().parents[1] / "static"
+        html = (static_dir / "index.html").read_text(encoding="utf-8")
+        app_js = (static_dir / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="selectAllHistory" aria-label=', html)
+        self.assertIn('id="planMode" aria-label=', html)
+        self.assertIn('id="coverageSession" aria-label=', html)
+        self.assertIn('id="sceneCanvas" class="three-host" role="region"', html)
+        self.assertIn('id="coverage3dCanvas" class="three-host" role="region"', html)
+        self.assertIn('id="volumetricScene" class="three-host" role="region"', html)
+        self.assertNotIn("p.height*", app_js)
+        self.assertIn("p.height_m*scale", app_js)
+        self.assertIn("if(!ctx)return null;", app_js)
+        self.assertNotIn('onclick="', app_js)
+
 
 if __name__ == "__main__":
     unittest.main()

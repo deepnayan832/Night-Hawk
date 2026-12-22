@@ -30,6 +30,9 @@ flowchart LR
 - **Network Intelligence**: Parses wireless interface hardware metadata, OUI vendor lookups, and channel congestion scores.
 - **Scan Planning & History**: Generates bounded 3D waypoint grids, persists floor-scoped survey sessions in SQLite, and supports scan history exports with `sanitize_csv_cell()` formula-prefix escaping.
 
+- **Interactive 3D Showcase & Themes**: Static GitHub Pages preview with Orbit/Top-Down views, 2.4 GHz vs 5 GHz attenuation toggle, motion pause/resume, WebGL fallback, Dark/Light themes, and strict `script-src 'self'` CSP.
+- **Multi-Floor Plan & History UI**: Fixes 2D floor-plan coordinate projection (`height_m`), CSP-compliant history row event delegation, and WCAG 2.2 AA ARIA labels/contrast across all 10 application views.
+
 ## Getting Started
 
 ### Prerequisites
